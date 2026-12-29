@@ -102,7 +102,7 @@ Non sono widget di Apple: quelli si aggiornano quando decide macOS. Sono finestr
 
 | Versione | Data | Cosa è arrivato |
 |---|---|---|
-| **1.0.5** | 30/12/2026 | Sotto "Sto lavorando" c'è il **titolo della sessione** al posto dell'azione, che si legge già nella barra di avanzamento |
+| **1.0.5** | 30/12/2026 | Sotto "Sto lavorando" c'è il **titolo della sessione** al posto dell'azione, che si legge già nella barra di avanzamento. Icone di stato più piccole, centrate e tutte con le stesse proporzioni |
 | **1.0.4** | 30/12/2026 | A lavoro finito sotto "Ho finito, tocca a te" c'è il **titolo della sessione** (prima la frase era scritta due volte). Quando l'hai vista il semaforo si spegne e diventa **Inattivo**. Le scritte stanno dentro l'altezza del semaforo |
 | **1.0.3** | 29/12/2026 | Corretto: nella dashboard ora compare la **guardia** anche quando si accende da sola, e l'**impegno** sta sotto il titolo della sessione mostrata. Serve il Semaforo aggiornato |
 | **1.0.2** | 29/12/2026 | Nella dashboard, in tutte e tre le misure, **quanto manca in totale** alla fine del lavoro |

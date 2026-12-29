@@ -166,6 +166,10 @@ extension Font { static func n(_ d: CGFloat, _ p: Font.Weight = .semibold) -> Fo
 @MainActor func icona(_ n: String) -> NSImage? { if let i = iconePronte[n] { return i }; let d = Bundle.main.resourcePath ?? "."
     let i = NSImage(contentsOfFile: d + "/ic/" + n + ".png") ?? NSImage(contentsOfFile: FileManager.default.currentDirectoryPath + "/ic/" + n + ".png"); iconePronte[n] = i; return i }
 struct Ic: View { let n: String; var h: CGFloat = 16; var body: some View { if let i = icona(n) { Image(nsImage: i).resizable().interpolation(.high).scaledToFit().frame(width: h * 1.18, height: h) } else { Sf(n: n == "giu" ? "arrow.down.to.line" : n == "su" ? "arrow.up.to.line" : n.hasPrefix("gauge") ? n : "questionmark", d: h * 0.85, c: .white).frame(width: h * 1.18, height: h) } } }
+/// Icona di stato: tutte con lo stesso peso alla vista. I disegni larghi (occhio) si abbassano, quelli stretti (telefono) si alzano, sempre al centro della stessa cella.
+struct IcStato: View { let n: String; var h: CGFloat = 13
+    static func misura(_ s: CGSize, _ h: CGFloat) -> CGSize { let k = min(h * 0.9 / sqrt(max(1, s.width * s.height)), h / max(1, s.height), h * 1.2 / max(1, s.width)); return CGSize(width: s.width * k, height: s.height * k) }
+    var body: some View { Group { if let i = icona(n) { let m = Self.misura(i.size, h); Image(nsImage: i).resizable().interpolation(.high).frame(width: m.width, height: m.height) } else { Ic(n: n, h: h) } }.frame(width: (h * 1.3).rounded(), height: h, alignment: .center) } }
 struct Sf: View { let n: String; var d: CGFloat = 13; var c = tenue; var body: some View { Image(systemName: n).font(.system(size: d, weight: .semibold)).foregroundStyle(c) } }
 struct Quadro<C: View>: View { var w: CGFloat = 364, h: CGFloat = 170; @ViewBuilder var c: C
     var body: some View { c.padding(16).frame(width: w, height: h, alignment: .topLeading).background(LinearGradient(colors: [Color(white: 0.17), Color(white: 0.115)], startPoint: .top, endPoint: .bottom)).clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white.opacity(0.13), lineWidth: 0.7)).foregroundStyle(.white) } }
@@ -181,14 +185,14 @@ struct Premi: ButtonStyle { func makeBody(configuration c: Configuration) -> som
 struct Quanto: View { let t: Consumo, v: Int?, s: String
     var body: some View { let c = t.colore(v); VStack(alignment: .leading, spacing: 4) { HStack(spacing: 4) { Sf(n: t.icona, d: 10.5, c: c).frame(width: 13); Text(t.rawValue).font(.n(12, .medium)).foregroundStyle(tenue); Spacer(minLength: 0); Text(v.map { "\($0)%" } ?? "–").font(.n(14)).foregroundStyle(c) }.frame(height: 17); Barra(v: v.map { Double($0) / 100 }, c: c); Text(s).font(.n(10.5, .medium)).foregroundStyle(tenue).lineLimit(1).frame(height: 13) } } }
 struct Filo: View { var body: some View { Rectangle().fill(.white.opacity(0.1)).frame(height: 1) } }
-struct Voce: View { let v: Icona; var stretta = false; var body: some View { HStack(spacing: 10) { Ic(n: v.i, h: 15).frame(width: 20); Text(v.t).font(.t(12.5, .medium)).fixedSize(); Text(v.d).font(stretta ? .n(12.5, .medium) : .t(12)).foregroundStyle(tenue).lineLimit(1).truncationMode(.tail); Spacer(minLength: 0) }.frame(height: 23) } }
+struct Voce: View { let v: Icona; var stretta = false; var body: some View { HStack(spacing: 8) { IcStato(n: v.i); Text(v.t).font(.t(11.5, .medium)).fixedSize(); Text(v.d).font(stretta ? .n(11.5, .medium) : .t(11)).foregroundStyle(tenue).lineLimit(1).truncationMode(.tail); Spacer(minLength: 0) }.frame(height: 19) } }
 /// Tutte le icone in uno spazio che non cambia mai: più sono, più colonne. Con più colonne resta l'azione, il tipo lo dice già l'icona.
-struct Strumenti: View { let v: [Icona]; var alto: CGFloat = 98, righe = 4, solo = false
+struct Strumenti: View { let v: [Icona]; var alto: CGFloat = 78, righe = 4, solo = false
     static func colonne(_ n: Int, _ righe: Int) -> Int { n <= righe ? 1 : n <= righe * 2 ? 2 : 3 }
     static func breve(_ v: Icona) -> String { if v.i == "skill" { return v.d.components(separatedBy: " · ").last ?? v.d }; return v.d.isEmpty || ["leaf.fill", "fiamma", "bolt.fill", "atomo", "eye.fill", "telefono"].contains(v.i) ? v.t : v.d }
     var body: some View { let n = v.count, soloIcone = solo && n > righe * 2, k = soloIcone ? 9 : Self.colonne(n, righe), f = max(righe, (n + k - 1) / k), h = alto / CGFloat(f)
         VStack(alignment: .leading, spacing: 0) { ForEach(0..<max(1, (n + k - 1) / k), id: \.self) { y in HStack(spacing: k == 1 ? 0 : soloIcone ? 0 : 10) { ForEach(0..<k, id: \.self) { x in let i = y * k + x
-            Group { if i >= n { Color.clear } else if k == 1 { Voce(v: v[i], stretta: solo) } else if soloIcone { Ic(n: v[i].i, h: 15) } else { HStack(spacing: 7) { Ic(n: v[i].i, h: min(15, h - 3)).frame(width: 19); Text(Self.breve(v[i])).font(.n(12.5, .medium)).lineLimit(1).truncationMode(.tail); Spacer(minLength: 0) } } }.frame(maxWidth: .infinity).help(i < n ? v[i].t + (v[i].d.isEmpty ? "" : ": " + v[i].d) : "") } }.frame(height: h) } }.frame(height: alto, alignment: .top) } }
+            Group { if i >= n { Color.clear } else if k == 1 { Voce(v: v[i], stretta: solo) } else if soloIcone { IcStato(n: v[i].i) } else { HStack(spacing: 8) { IcStato(n: v[i].i, h: min(13, h - 3)).frame(width: 17); Text(Self.breve(v[i])).font(.n(11.5, .medium)).lineLimit(1).truncationMode(.tail); Spacer(minLength: 0) } } }.frame(maxWidth: .infinity, alignment: .leading).help(i < n ? v[i].t + (v[i].d.isEmpty ? "" : ": " + v[i].d) : "") } }.frame(height: h) } }.frame(height: alto, alignment: .top) } }
 struct Linea: View { let v: [Double], c: Color; var x: [Double]? = nil; var giro = 0; var body: some View { if !Moto.foto { LineaViva(v: v, x: x, c: NSColor(c), giro: giro) } else { ferma } }
     var ferma: some View { GeometryReader { g in let p = v.enumerated().map { CGPoint(x: g.size.width * CGFloat(x?[$0.offset] ?? Double($0.offset + 60 - v.count) / 59), y: g.size.height * (1 - $0.element)) }
     if p.count > 1 { Path { q in q.move(to: CGPoint(x: p[0].x, y: g.size.height)); p.forEach { q.addLine(to: $0) }; q.addLine(to: CGPoint(x: p.last!.x, y: g.size.height)) }.fill(LinearGradient(colors: [c.opacity(0.3), c.opacity(0.02)], startPoint: .top, endPoint: .bottom)); Path { q in q.addLines(p) }.stroke(c, style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round)) } } } }
@@ -211,8 +215,8 @@ struct Dash: View { let d = Dati.io; @ObservedObject var k0 = Dati.io.kClaude
         if d.c.lavora { Tasto(i: "pause.fill", t: "Pausa") { manda("pausa=" + d.c.id) } } else if d.c.stato == "pausa" { Tasto(i: "play.fill", t: "Riprendi") { manda("riprendi=" + d.c.id) } } else { Tasto(i: "arrow.up.forward.app", t: "Apri la chat", attivo: !d.c.id.isEmpty) { manda("apri=" + d.c.id) } }
         Tasto(i: "plus.bubble", t: "Nuova chat", attivo: d.c.ci) { manda("nuova") }
         Tasto(i: "puzzlepiece.extension", t: "Crea skill", attivo: d.c.ci) { manda("skill") }.help("Apre una nuova chat: descrivi il lavoro da ripetere e Claude scrive la skill") } }
-    @ViewBuilder var impegno: some View { if let i = d.c.impegno { HStack(spacing: 6) { Ic(n: i.i, h: 13).padding(.leading, -2); Text(i.t).font(.n(12.5, .medium)).lineLimit(1) }.frame(height: 15) } }
-    var body: some View { Quadro(h: 558) { VStack(alignment: .leading, spacing: 13) {
+    @ViewBuilder var impegno: some View { if let i = d.c.impegno { HStack(spacing: 6) { IcStato(n: i.i, h: 12).padding(.leading, -2); Text(i.t).font(.n(12, .medium)).lineLimit(1) }.frame(height: 15) } }
+    var body: some View { Quadro(h: 558) { VStack(alignment: .leading, spacing: 14) {
         HStack(alignment: .center, spacing: 15) { Semaforo(stato: d.c.ci ? d.c.stato : "", h: 118)
             // le scritte stanno dentro l'altezza del semaforo: prima riga in cima, ultima in fondo
             VStack(alignment: .leading, spacing: 3) { Text(titolo).font(.t(19, .bold)).lineLimit(1).minimumScaleFactor(0.8).frame(height: 21)
@@ -225,7 +229,7 @@ struct Dash: View { let d = Dati.io; @ObservedObject var k0 = Dati.io.kClaude
             let s = d.c.piano == nil ? [] : d.step
             ForEach(barre) { o in av(o); if o.id < 0, !s.isEmpty { ElencoStep(v: s, posti: barre.count > 1 ? 4 : 6).padding(.top, -4) } } } }.frame(height: 146, alignment: .top)
         Filo()
-        if d.c.strumenti.isEmpty { Text("Nessuno strumento in uso").font(.t(12)).foregroundStyle(tenue).frame(height: 86, alignment: .top) } else { Strumenti(v: d.c.strumenti, alto: 86) }
+        if d.c.strumenti.isEmpty { Text("Nessuno strumento in uso").font(.t(12)).foregroundStyle(tenue).frame(height: 78, alignment: .top) } else { Strumenti(v: d.c.strumenti) }
         Filo()
         HStack(spacing: 16) { Quanto(t: .ore5, v: d.c.ore5, s: d.c.ore5R.map { "fino alle " + oraMin.string(from: Date(timeIntervalSince1970: $0)) } ?? (d.c.ore5 == 100 ? "pieni" : "")); Quanto(t: .sett, v: d.c.sett, s: d.c.settR.map { "fino a " + giornoOra.string(from: Date(timeIntervalSince1970: $0)) } ?? ""); Quanto(t: .contesto, v: d.c.contesto, s: "prima del riassunto") }
         Spacer(minLength: 0); tasti } } }
