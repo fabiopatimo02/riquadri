@@ -32,7 +32,7 @@ func righeStep(_ p: [Step], _ posti: Int) -> [Step] {
     let c = p.firstIndex { $0.inCorso } ?? min(n - 1, p.filter { $0.f >= 1 }.count)
     func gruppo(_ g: ArraySlice<Step>, _ t: String) -> Step { Step(t: t, f: g.reduce(0) { $0 + $1.f } / Double(max(1, g.count))) }
     func prima(_ k: Int) -> Step { gruppo(p[0..<k], k == 1 ? p[0].t : "\(k) step finiti") }
-    func dopo(_ k: Int) -> Step { gruppo(p[(n - k)...], k == 1 ? p[n - 1].t : "altri \(k) step") }
+    func dopo(_ k: Int) -> Step { gruppo(p[(n - k)...], k == 1 ? p[n - 1].t : "e altri \(k) in corso…") }
     if c < posti - 2 { return Array(p[0..<(posti - 1)]) + [dopo(n - posti + 1)] }
     if c >= n - posti + 2 { return [prima(n - posti + 1)] + p[(n - posti + 1)...] }
     let i = max(1, min(c - (posti > 4 ? 1 : 0), n - posti + 1)); return [prima(i)] + p[i..<(i + posti - 2)] + [dopo(n - i - posti + 2)]

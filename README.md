@@ -6,7 +6,7 @@
 
 **Widget dal vivo sulla scrivania del Mac: Claude, risorse, Internet e batteria, sempre aggiornati e quasi a consumo zero.**
 
-![Versione](https://img.shields.io/badge/versione-1.0.5-0D8C9E)
+![Versione](https://img.shields.io/badge/versione-1.1-0D8C9E)
 ![macOS](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white)
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI-F05138?logo=swift&logoColor=white)
 ![Dipendenze](https://img.shields.io/badge/dipendenze-nessuna-2ea44f)
@@ -24,7 +24,7 @@
 
 | Riquadro | Cosa mostra | Strumento |
 |---|---|---|
-| 🚦 **Dashboard di Claude** | Semaforo, azione in corso, barra di avanzamento con i singoli step (nome, sottobarra e percentuale), quanto manca in totale, tutte le icone con accanto cosa succede, crediti e contesto. Pulsanti: Pausa, Nuova chat, Crea skill | [Semaforo Claude](https://github.com/fabiopatimo02/semaforo-claude) |
+| 🚦 **Dashboard di Claude** | Semaforo, azione in corso, barra di avanzamento con i singoli step (nome, sottobarra e percentuale), quanto manca in totale e a che ora finisce, tutte le icone con accanto cosa succede, crediti e contesto. Pulsanti: Pausa o Rispondi, Nuova chat, Crea skill | [Semaforo Claude](https://github.com/fabiopatimo02/semaforo-claude) |
 | 💬 **Sessioni** | Le chat attive e quelle che ti aspettano. Pulsanti: Cerca, Nuova chat | Semaforo Claude |
 | 🧹 **Pulizia** | Quanto spazio puoi liberare | Semaforo Claude |
 | 🕘 **Storico** | Le operazioni degli ultimi 7 giorni. Apre la finestra dello storico, con filtri e dettagli | Semaforo Claude |
@@ -33,7 +33,11 @@
 | 🔋 **Batteria** | Carica, autonomia, cicli, temperatura e chi consuma di più | [Tempo Batteria](https://github.com/fabiopatimo02/tempo-batteria) |
 
 > [!IMPORTANT]
-> Dashboard, Sessioni e Pulizia hanno bisogno di **Semaforo Claude 4.3** o più recente, che prepara i dati per i riquadri. Con una versione precedente restano vuoti. Se hai già la 4.3 ma il riquadro Storico non apre la sua finestra, riscaricala: è stata aggiunta poco dopo.
+> Dashboard, Sessioni e Pulizia hanno bisogno di **Semaforo Claude 4.3** (per più sessioni e lo stop, 4.4) o più recente, che prepara i dati per i riquadri. Con una versione precedente restano vuoti. Se hai già la 4.3 ma il riquadro Storico non apre la sua finestra, riscaricala: è stata aggiunta poco dopo.
+
+**Più sessioni insieme:** nella misura grande le altre sessioni attive prendono il posto degli step, quante ce ne stanno. Nella media si danno il cambio ogni 5 secondi.
+
+<img src="immagini/sessioni.png" alt="La dashboard con più sessioni attive, grande e media" width="100%">
 
 <img src="immagini/altri.png" alt="Sessioni, Storico, Pulizia e Batteria" width="100%">
 
@@ -102,6 +106,7 @@ Non sono widget di Apple: quelli si aggiornano quando decide macOS. Sono finestr
 
 | Versione | Data | Cosa è arrivato |
 |---|---|---|
+| **1.1** | 30/12/2026 | **Più sessioni attive**: nella dashboard grande prendono il posto degli step, nella media si alternano. **Ora di fine** accanto a quanto manca. Tasto **Rispondi** quando Claude aspetta te. **Luna** quando il Mac andrà in stop a fine sessione. Con tanti step, "e altri 3 in corso…". Serve il **Semaforo 4.4** |
 | **1.0.5** | 30/12/2026 | Sotto "Sto lavorando" c'è il **titolo della sessione** al posto dell'azione, che si legge già nella barra di avanzamento. Icone di stato più piccole, centrate e tutte con le stesse proporzioni |
 | **1.0.4** | 30/12/2026 | A lavoro finito sotto "Ho finito, tocca a te" c'è il **titolo della sessione** (prima la frase era scritta due volte). Quando l'hai vista il semaforo si spegne e diventa **Inattivo**. Le scritte stanno dentro l'altezza del semaforo |
 | **1.0.3** | 29/12/2026 | Corretto: nella dashboard ora compare la **guardia** anche quando si accende da sola, e l'**impegno** sta sotto il titolo della sessione mostrata. Serve il Semaforo aggiornato |

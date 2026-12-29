@@ -14,7 +14,7 @@ let tenue = Color.white.opacity(0.58)
 
 struct Opera: Identifiable { var id: Int, t = "", nota = "", dett = "", manca = "", f: Double? }
 struct Icona: Identifiable { var id: Int, i = "", t = "", d = "" }
-struct Ses: Identifiable { var id = "", nome = "", stato = "", dett = "", ts = 0.0 }
+struct Ses: Identifiable { var id = "", nome = "", stato = "", dett = "", ts = 0.0, f: Double?, manca = "", dal = 0.0, passo = 0, passi = 0 }
 struct Claude {
     /// Nessuna chat al lavoro e hai già visto quella finita: semaforo spento, senza titolo della sessione.
     var fermo: Bool { stato == "fermo" }
@@ -23,8 +23,21 @@ struct Claude {
     /// Perché aspetta te o si è fermata: solo se dice qualcosa in più della frase e del titolo.
     var motivo: String { ["giallo", "rosso", "errore", "crediti"].contains(stato) && azione != frase && azione != chat ? azione : "" }
     static let livelli = ["leaf.fill", "fiamma", "bolt.fill", "atomo"]
+    /// Il Mac va in stop da solo appena la sessione finisce (si accende dal menu del Semaforo).
+    /// La stessa scheda per un'altra sessione attiva: nel riquadro medio si danno il cambio.
+    func di(_ s: Ses) -> Claude { var c = self; c.id = s.id; c.stato = s.stato; c.chat = s.nome; c.azione = s.dett; c.dal = s.dal; c.passo = s.passo; c.passi = s.passi; c.lavori = []
+        c.piano = s.f.map { Opera(id: -1, t: s.dett, manca: s.manca, f: $0) }; return c }
+    /// Quella mostrata adesso: ne cambia una ogni 5 secondi, sempre nello stesso ordine.
+    static let giro = 5.0
+    func aTurno(_ ora: Double) -> (c: Claude, i: Int, n: Int) { let a = altre.sorted { $0.id < $1.id }; guard !a.isEmpty, !fermo, stato != "finito" else { return (self, 0, 1) }
+        let i = Int(ora / Self.giro) % (a.count + 1); return (i == 0 ? self : di(a[i - 1]), i, a.count + 1) }
+    /// Gli step di una sessione di cui si sa solo a che punto è.
+    var stepCirca: [Step] { guard passi > 1, let f = piano?.f else { return [] }; return (0..<passi).map { k in Step(t: "", f: k < passo - 1 ? 1 : k == passo - 1 ? min(1, max(0, f * Double(passi) - Double(passo - 1))) : 0, inCorso: k == passo - 1) } }
+    /// Le altre sessioni attive (al lavoro o che aspettano te), oltre a quella mostrata.
+    var altre: [Ses] { sessioni.filter { $0.id != id && $0.stato != "finito" && $0.stato != "fermo" } }
+    var stop: Icona? { icone.first { $0.i == "luna" } }
     /// Le icone senza l'impegno, che nella dashboard grande sta sotto il titolo della sessione.
-    var strumenti: [Icona] { icone.filter { !Self.livelli.contains($0.i) }.enumerated().map { Icona(id: $0.offset, i: $0.element.i, t: $0.element.t, d: $0.element.d) } }
+    var strumenti: [Icona] { icone.filter { !Self.livelli.contains($0.i) && $0.i != "luna" }.enumerated().map { Icona(id: $0.offset, i: $0.element.i, t: $0.element.t, d: $0.element.d) } }
     var ci = false, stato = "fermo", frase = "Sono fermo", id = "", chat = "", azione = "", dal = 0.0
     var piano: Opera?, passo = 0, passi = 0, lavori: [Opera] = [], icone: [Icona] = [], impegno: Icona?, sessioni: [Ses] = []
     var ore5: Int?, sett: Int?, contesto: Int?, ore5R: Double?, settR: Double?
@@ -41,7 +54,7 @@ struct Claude {
         lavori = (o["lavori"] as? [[String: Any]] ?? []).enumerated().map { op($0.offset, $0.element) }
         icone = (o["icone"] as? [[String: Any]] ?? []).enumerated().map { Icona(id: $0.offset, i: s($0.element, "i"), t: s($0.element, "t"), d: s($0.element, "d")) }
         if let p = o["impegno"] as? [String: Any] { impegno = Icona(id: -1, i: s(p, "i"), t: s(p, "t")) } else { impegno = icone.first { Self.livelli.contains($0.i) } }
-        sessioni = (o["sessioni"] as? [[String: Any]] ?? []).map { Ses(id: s($0, "id"), nome: s($0, "n"), stato: s($0, "s"), dett: s($0, "d"), ts: n($0, "ts") ?? 0) }
+        sessioni = (o["sessioni"] as? [[String: Any]] ?? []).map { Ses(id: s($0, "id"), nome: s($0, "n"), stato: s($0, "s"), dett: s($0, "d"), ts: n($0, "ts") ?? 0, f: n($0, "f"), manca: s($0, "m"), dal: n($0, "dal") ?? 0, passo: Int(n($0, "passo") ?? 0), passi: Int(n($0, "passi") ?? 0)) }
         ore5 = n(o, "ore5").map { Int($0) }; sett = n(o, "sett").map { Int($0) }; contesto = n(o, "contesto").map { Int($0) }; ore5R = n(o, "ore5R"); settR = n(o, "settR")
         eliminabili = n(o, "eliminabili") ?? 0; pulizia = (o["pulizia"] as? [[String: Any]] ?? []).map { (s($0, "n"), n($0, "b") ?? 0) }
     }
@@ -149,7 +162,7 @@ final class Canale: ObservableObject { func via() { objectWillChange.send() } }
     var giri = 0
     func giro(_ v: Set<Tipo>) {
         giri += 1
-        if !v.isDisjoint(with: [.claude, .sessioni, .pulizia]) { claude(); let t = Date().timeIntervalSince1970; if Int(t / 10) != Int(ora / 10) || c.lavora && t - c.dal < 60 { ora = t } }
+        if !v.isDisjoint(with: [.claude, .sessioni, .pulizia]) { claude(); let t = Date().timeIntervalSince1970; if Int(t / 10) != Int(ora / 10) || c.lavora && t - c.dal < 60 || !c.altre.isEmpty && Int(t / Claude.giro) != Int(ora / Claude.giro) { ora = t } }
         if giri % 2 == 0 { if v.contains(.risorse) { risorse() }; if v.contains(.rete) { leggiRete(); Iphone.io.giro() } }
         if v.contains(.pulizia), giri % 30 == 1, !v.contains(.risorse) { let s = spazio(); if abs(s.libero - mac.libero) > 5e7 { mac.libero = s.libero; mac.totale = s.totale } }
         if v.contains(.storico) { storico() }
@@ -179,9 +192,9 @@ struct Semaforo: View { let stato: String; var h: CGFloat = 104
     static func ritmo(_ s: String, _ i: Int) -> Ritmo { switch s { case "lavorando": return .sale(i); case "giallo": return i == 1 ? .lampeggia : .fisso; case "rosso": return i == 0 ? .lampeggia : .fisso; case "pausa": return .lampeggia; default: return .fisso } }
     var body: some View { let k = h / 104, l = stato == "pausa" ? (1, bianco) : Self.luce(stato); VStack(spacing: 6 * k) { ForEach(0..<3, id: \.self) { i in Group { if Moto.foto { Circle().fill(l?.0 == i ? l!.1 : [rosso, giallo, verde][i].opacity(0.2)).shadow(color: l?.0 == i ? l!.1.opacity(0.55) : .clear, radius: 7 * k) } else { LuceViva(accesa: l?.0 == i || stato == "pausa", c: NSColor(l?.1 ?? .white), spenta: NSColor([rosso, giallo, verde][i].opacity(0.2)), raggio: 7 * k, ritmo: Self.ritmo(stato, i)) } }.frame(width: 26 * k, height: 26 * k) } }.frame(width: 44 * k, height: h).background(RoundedRectangle(cornerRadius: 15 * k, style: .continuous).fill(Color(white: 0.08))).overlay(RoundedRectangle(cornerRadius: 15 * k, style: .continuous).strokeBorder(Color(white: 0.5), lineWidth: 3.2 * k)) } }
 struct Testa<I: View>: View { let t: String; var d = ""; @ViewBuilder var i: I; var body: some View { HStack(spacing: 7) { i.frame(width: 18, height: 16); Text(t).font(.t(13, .semibold)); Spacer(); Text(d).font(.n(12, .medium)).foregroundStyle(tenue).lineLimit(1) }.frame(height: 16) } }
-struct Tasto: View { let i: String, t: String; var attivo = true; let fa: () -> Void
-    var body: some View { Button(action: fa) { HStack(spacing: 5) { Sf(n: i, d: 10.5, c: .white); Text(t).font(.t(11.5, .medium)) }.frame(maxWidth: .infinity).frame(height: 26).contentShape(Rectangle()) }.buttonStyle(Premi()).disabled(!attivo).opacity(attivo ? 1 : 0.4) } }
-struct Premi: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label.background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(c.isPressed ? 0.24 : 0.11))) } }
+struct Tasto: View { let i: String, t: String; var attivo = true, forte = false; let fa: () -> Void
+    var body: some View { Button(action: fa) { HStack(spacing: 5) { Sf(n: i, d: 10.5, c: forte ? .black : .white); Text(t).font(.t(11.5, forte ? .semibold : .medium)).foregroundStyle(forte ? .black : .white) }.frame(maxWidth: .infinity).frame(height: 26).contentShape(Rectangle()) }.buttonStyle(Premi(forte: forte)).disabled(!attivo).opacity(attivo ? 1 : 0.4) } }
+struct Premi: ButtonStyle { var forte = false; func makeBody(configuration c: Configuration) -> some View { c.label.background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(forte ? giallo.opacity(c.isPressed ? 0.7 : 1) : .white.opacity(c.isPressed ? 0.24 : 0.11))) } }
 struct Quanto: View { let t: Consumo, v: Int?, s: String
     var body: some View { let c = t.colore(v); VStack(alignment: .leading, spacing: 4) { HStack(spacing: 4) { Sf(n: t.icona, d: 10.5, c: c).frame(width: 13); Text(t.rawValue).font(.n(12, .medium)).foregroundStyle(tenue); Spacer(minLength: 0); Text(v.map { "\($0)%" } ?? "–").font(.n(14)).foregroundStyle(c) }.frame(height: 17); Barra(v: v.map { Double($0) / 100 }, c: c); Text(s).font(.n(10.5, .medium)).foregroundStyle(tenue).lineLimit(1).frame(height: 13) } } }
 struct Filo: View { var body: some View { Rectangle().fill(.white.opacity(0.1)).frame(height: 1) } }
@@ -204,15 +217,23 @@ enum Consumo: String { case ore5 = "5 ore", sett = "Settimana", contesto = "Cont
 // MARK: - Riquadri
 
 struct Dash: View { let d = Dati.io; @ObservedObject var k0 = Dati.io.kClaude
-    var titolo: String { !d.c.ci ? (Strumento.semaforo.acceso && !FileManager.default.fileExists(atPath: casa + "riquadri.json") ? "Aggiorna il Semaforo" : "Semaforo spento") : d.c.stato == "operazione" ? "Puoi scrivermi" : d.c.stato == "crediti" ? "Crediti finiti" : d.c.stato == "errore" ? "Fermo per un errore" : d.c.stato == "giallo" ? "Mi serve un permesso" : d.c.stato == "rosso" ? "Mi serve il Mac" : d.c.fermo ? "Inattivo" : d.c.frase }
+    var titolo: String { Self.titolo(d.c) }
+    static func titolo(_ c: Claude) -> String { !c.ci ? (Strumento.semaforo.acceso && !FileManager.default.fileExists(atPath: casa + "riquadri.json") ? "Aggiorna il Semaforo" : "Semaforo spento") : c.stato == "operazione" ? "Puoi scrivermi" : c.stato == "crediti" ? "Crediti finiti" : c.stato == "errore" ? "Fermo per un errore" : c.stato == "giallo" ? "Mi serve un permesso" : c.stato == "rosso" ? "Mi serve il Mac" : c.fermo ? "Inattivo" : c.frase }
     var tempoStato: String { d.c.dal == 0 ? "" : d.c.lavora ? "da " + tempo(d.ora - d.c.dal) : d.ora - d.c.dal < 60 ? "adesso" : d.ora - d.c.dal < 86400 ? tempo(d.ora - d.c.dal) + " fa" : quando(d.c.dal, d.ora) }
     /// Quanto manca alla fine di tutto il lavoro, non solo dello step. Lo stima il Semaforo.
     static func resta(_ c: Claude, breve: Bool = false) -> String {
         guard c.lavora, let p = c.piano else { return "" }; let m = p.manca; if m.isEmpty { return breve ? "" : "calcolo quanto manca" }
-        let uno = m == "1 min" || m == "1 h" || m.hasPrefix("meno"); return (uno ? "manca " : "mancano ") + (breve || m.hasPrefix("meno") ? "" : "circa ") + m + (breve ? "" : " in tutto") }
+        let uno = m == "1 min" || m == "1 h" || m.hasPrefix("meno"); return (uno ? "manca " : "mancano ") + (breve || m.hasPrefix("meno") ? "" : "circa ") + m }
+    /// A che ora finisce tutto: "fine 00:25". Non balla di un minuto avanti e indietro a ogni aggiornamento.
+    static var ultimaFine: [String: Double] = [:]
+    static func fine(_ c: Claude, _ ora: Double) -> String {
+        guard c.lavora, let m = c.piano?.manca, !m.isEmpty else { return "" }; let s = secondi(m), f = ora + s
+        let t = ultimaFine[c.id].map { abs($0 - f) > 75 ? f : $0 } ?? f; if ultimaFine.count > 20 { ultimaFine = [:] }; ultimaFine[c.id] = t
+        let d = Date(timeIntervalSince1970: t); return "fine " + (s >= 86400 ? giornoOra.string(from: d) : oraMin.string(from: d)) }
+    static func secondi(_ m: String) -> Double { if m.hasPrefix("meno") { return 30 }; let p = m.split(separator: " ").map(String.init); return zip(p, p.dropFirst()).reduce(0) { $0 + (Double($1.0) ?? 0) * ($1.1 == "h" ? 3600 : $1.1 == "min" ? 60 : $1.1.hasPrefix("giorn") ? 86400 : 0) } }
     var barre: [Opera] { var v: [Opera] = []; if let p = d.c.piano { var q = p; q.t = "Passo \(d.c.passo) di \(d.c.passi)" + (p.t.isEmpty ? "" : ": " + p.t); v.append(q) }; return Array((v + d.c.lavori).prefix(2)) }
     var tasti: some View { HStack(spacing: 8) {
-        if d.c.lavora { Tasto(i: "pause.fill", t: "Pausa") { manda("pausa=" + d.c.id) } } else if d.c.stato == "pausa" { Tasto(i: "play.fill", t: "Riprendi") { manda("riprendi=" + d.c.id) } } else { Tasto(i: "arrow.up.forward.app", t: "Apri la chat", attivo: !d.c.id.isEmpty) { manda("apri=" + d.c.id) } }
+        if d.c.lavora { Tasto(i: "pause.fill", t: "Pausa") { manda("pausa=" + d.c.id) } } else if d.c.stato == "pausa" { Tasto(i: "play.fill", t: "Riprendi") { manda("riprendi=" + d.c.id) } } else if ["giallo", "rosso"].contains(d.c.stato) { Tasto(i: "arrowshape.turn.up.left.fill", t: "Rispondi", attivo: !d.c.id.isEmpty, forte: true) { manda("apri=" + d.c.id) } } else { Tasto(i: "arrow.up.forward.app", t: "Apri la chat", attivo: !d.c.id.isEmpty) { manda("apri=" + d.c.id) } }
         Tasto(i: "plus.bubble", t: "Nuova chat", attivo: d.c.ci) { manda("nuova") }
         Tasto(i: "puzzlepiece.extension", t: "Crea skill", attivo: d.c.ci) { manda("skill") }.help("Apre una nuova chat: descrivi il lavoro da ripetere e Claude scrive la skill") } }
     @ViewBuilder var impegno: some View { if let i = d.c.impegno { HStack(spacing: 6) { IcStato(n: i.i, h: 12).padding(.leading, -2); Text(i.t).font(.n(12, .medium)).lineLimit(1) }.frame(height: 15).padding(.top, d.c.motivo.isEmpty ? 5 : 3) } }
@@ -222,12 +243,15 @@ struct Dash: View { let d = Dati.io; @ObservedObject var k0 = Dati.io.kClaude
             VStack(alignment: .leading, spacing: 3) { Text(titolo).font(.t(19, .bold)).lineLimit(1).minimumScaleFactor(0.8).frame(height: 21)
                 if !d.c.fermo {
                     let m = d.c.motivo; Text(d.c.sotto).font(.t(13, .medium)).lineLimit(m.isEmpty ? 2 : 1).fixedSize(horizontal: false, vertical: true); impegno
-                    Spacer(minLength: 0); if !m.isEmpty { Text(m).font(.t(12)).foregroundStyle(tenue).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
-                    HStack(spacing: 5) { Text(tempoStato).foregroundStyle(tenue); let q = Self.resta(d.c); if !q.isEmpty { Text("·").foregroundStyle(tenue); Text(q).foregroundStyle(d.c.piano?.manca.isEmpty == true ? tenue : .white) } }.font(.n(12, .medium)).lineLimit(1).frame(height: 14) } }.frame(height: 114); Spacer(minLength: 0) }.frame(height: 118).contentShape(Rectangle()).onTapGesture(count: 2) { manda("apri=" + d.c.id) }
+                    Spacer(minLength: 0); if !m.isEmpty { Text(m).font(.t(12)).foregroundStyle(tenue).lineLimit(d.c.stop == nil ? 2 : 1).fixedSize(horizontal: false, vertical: true) }
+                    if let l = d.c.stop { HStack(spacing: 6) { IcStato(n: l.i, h: 12).padding(.leading, -2); Text(l.t).font(.n(12, .medium)).lineLimit(1) }.frame(height: 15).help(l.d) }
+                    HStack(spacing: 5) { Text(tempoStato).foregroundStyle(tenue); let q = Self.resta(d.c); if !q.isEmpty { Text("·").foregroundStyle(tenue); Text(q).foregroundStyle(d.c.piano?.manca.isEmpty == true ? tenue : .white); let f = Self.fine(d.c, d.ora); if !f.isEmpty { Text("·").foregroundStyle(tenue); Text(f) } } }.font(.n(12, .medium)).lineLimit(1).frame(height: 14) } }.frame(height: 114); Spacer(minLength: 0) }.frame(height: 118).contentShape(Rectangle()).onTapGesture(count: 2) { manda("apri=" + d.c.id) }
         Filo()
-        VStack(alignment: .leading, spacing: 11) { if barre.isEmpty { Text(d.c.lavora ? "Nessuno step per questo lavoro" : "Nessun lavoro in corso").font(.t(12)).foregroundStyle(tenue) } else {
+        VStack(alignment: .leading, spacing: 11) { let altre = d.c.altre; if barre.isEmpty && altre.isEmpty { Text(d.c.lavora ? "Nessuno step per questo lavoro" : "Nessun lavoro in corso").font(.t(12)).foregroundStyle(tenue) } else {
             let s = d.c.piano == nil ? [] : d.step
-            ForEach(barre) { o in av(o); if o.id < 0, !s.isEmpty { ElencoStep(v: s, posti: barre.count > 1 ? 4 : 6).padding(.top, -4) } } } }.frame(height: 146, alignment: .top)
+            ForEach(barre) { o in av(o); if o.id < 0, !s.isEmpty, altre.isEmpty { ElencoStep(v: s, posti: barre.count > 1 ? 4 : 6).padding(.top, -4) } }
+                // più sessioni attive: gli step lasciano il posto alle altre
+                if !altre.isEmpty { AltreSessioni(v: altre, alto: 146 - CGFloat(barre.count) * 37) } } }.frame(height: 146, alignment: .top)
         Filo()
         if d.c.strumenti.isEmpty { Text("Nessuno strumento in uso").font(.t(12)).foregroundStyle(tenue).frame(height: 78, alignment: .top) } else { Strumenti(v: d.c.strumenti) }
         Filo()
@@ -238,13 +262,24 @@ struct Dash: View { let d = Dati.io; @ObservedObject var k0 = Dati.io.kClaude
 func segno(_ f: Fatto) -> (String, Color) { f.errore ? ("xmark", rosso) : f.fermata ? ("minus", grigio) : ("checkmark", .white) }
 /// Il nome dello step si accorcia, il tempo che manca resta intero.
 struct ConResta: ViewModifier { let q: String; func body(content: Content) -> some View { HStack(spacing: 8) { content.font(.t(12)).foregroundStyle(tenue).lineLimit(1); Spacer(minLength: 0); if !q.isEmpty { Text(q).font(.n(12.5)).fixedSize() } } } }
-struct DashMedia: View { let d = Dati.io; @ObservedObject var k0 = Dati.io.kClaude; var body: some View { let b = Dash().barre.first; Quadro { HStack(spacing: 15) { Semaforo(stato: d.c.ci ? d.c.stato : "", h: 138)
-    VStack(alignment: .leading, spacing: 5) { HStack { Text(Dash().titolo).font(.t(15, .bold)).lineLimit(1); Spacer(); if d.c.piano != nil, d.c.passi > 0 { Text("\(d.c.passo) di \(d.c.passi)").font(.n(13, .medium)).foregroundStyle(tenue) }; Text(b?.f.map { "\(Int(($0 * 100).rounded()))%" } ?? "").font(.n(15)) }; let q = Dash.resta(d.c, breve: true); Text(d.c.motivo.isEmpty ? d.c.sotto : d.c.motivo).modifier(ConResta(q: q)); if let b { Barra(v: b.f, c: b.id < 0 ? bianco : celeste, h: 6).padding(.vertical, 2); if b.id < 0, d.step.count > 1 { FilaStep(v: d.step, largo: 258) } }; if !d.c.icone.isEmpty { Strumenti(v: d.c.icone, alto: 48, righe: 2, solo: true) }; Spacer(minLength: 0); HStack(spacing: 18) { mini(.ore5, d.c.ore5); mini(.sett, d.c.sett); mini(.contesto, d.c.contesto) } } } }.contentShape(Rectangle()).onTapGesture(count: 2) { manda("apri=" + d.c.id) } }
+struct DashMedia: View { let d = Dati.io; @ObservedObject var k0 = Dati.io.kClaude; var body: some View { let (c, turno, quante) = d.c.aTurno(d.ora), mia = turno == 0, b = mia ? Dash().barre.first : c.piano, passi = mia ? d.step : c.stepCirca; Quadro { HStack(spacing: 15) { Semaforo(stato: c.ci ? c.stato : "", h: 138)
+    VStack(alignment: .leading, spacing: 5) { HStack { Text(Dash.titolo(c)).font(.t(15, .bold)).lineLimit(1); if quante > 1 { HStack(spacing: 3) { ForEach(0..<min(quante, 9), id: \.self) { i in Circle().fill(Color.white.opacity(i == min(turno, 8) ? 0.9 : 0.28)).frame(width: 4.5, height: 4.5) } }.padding(.leading, 3) }; Spacer(); if c.piano != nil, c.passi > 0 { Text("\(c.passo) di \(c.passi)").font(.n(13, .medium)).foregroundStyle(tenue) }; Text(b?.f.map { "\(Int(($0 * 100).rounded()))%" } ?? "").font(.n(15)) }; let q = Dash.resta(c, breve: true); Text(c.motivo.isEmpty ? c.sotto : c.motivo).modifier(ConResta(q: q)); VStack(alignment: .leading, spacing: 5) { if let b { Barra(v: b.f, c: b.id < 0 ? bianco : celeste, h: 6).padding(.vertical, 2); if b.id < 0, passi.count > 1 { FilaStep(v: passi, largo: 258) } } }.frame(height: quante > 1 ? 19 : nil, alignment: .top); if !d.c.icone.isEmpty { Strumenti(v: d.c.icone, alto: 48, righe: 2, solo: true) }; Spacer(minLength: 0); HStack(spacing: 18) { mini(.ore5, d.c.ore5); mini(.sett, d.c.sett); mini(.contesto, d.c.contesto); Spacer(minLength: 0); Text(Dash.fine(c, d.ora)).font(.n(12.5)).lineLimit(1).fixedSize() } } } }.contentShape(Rectangle()).onTapGesture(count: 2) { manda("apri=" + c.id) } }
     func mini(_ t: Consumo, _ v: Int?) -> some View { HStack(spacing: 4) { Sf(n: t.icona, d: 10.5, c: t.colore(v)); Text(v.map { "\($0)%" } ?? "–").font(.n(13)).foregroundStyle(t.colore(v)).fixedSize() } } }
 struct DashPiccola: View { let d = Dati.io; @ObservedObject var k0 = Dati.io.kClaude; var crediti: Int? { [d.c.ore5, d.c.sett].compactMap { $0 }.min() }
     var body: some View { Quadro(w: 170) { HStack(alignment: .top, spacing: 12) { Semaforo(stato: d.c.ci ? d.c.stato : "", h: 138); VStack(alignment: .leading, spacing: 5) { Text(["lavorando": "Lavoro", "finito": "Finito", "giallo": "Tocca a te", "rosso": "Tocca a te", "operazione": "Scrivimi", "errore": "Errore", "crediti": "Crediti finiti", "pausa": "In pausa"][d.c.stato] ?? "Inattivo").font(.t(14, .bold)).lineLimit(2); let r = Dash.resta(d.c, breve: true); Text(d.c.motivo.isEmpty ? d.c.sotto : d.c.motivo).font(.t(11)).foregroundStyle(tenue).lineLimit(r.isEmpty ? 3 : 2); if !r.isEmpty { Text(r).font(.n(12)).lineLimit(1).minimumScaleFactor(0.8) }; Spacer(minLength: 0); let q: Consumo = crediti == d.c.ore5 ? .ore5 : .sett; HStack(spacing: 5) { Sf(n: q.icona, d: 13, c: q.colore(crediti)); Text(crediti.map { "\($0)%" } ?? "–").font(.n(20)).foregroundStyle(q.colore(crediti)) }; Text(q == .ore5 ? "delle 5 ore" : "settimana").font(.t(11)).foregroundStyle(tenue) } } }.contentShape(Rectangle()).onTapGesture(count: 2) { manda("apri=" + d.c.id) } } }
 
+/// Le altre sessioni attive nella dashboard: due righe ciascuna se ci stanno, altrimenti una; quelle che non entrano si contano.
+struct AltreSessioni: View { let v: [Ses]; let alto: CGFloat
+    static func posti(_ n: Int, _ alto: CGFloat) -> (Int, Bool) { if CGFloat(n) * 35 <= alto { return (n, true) }; let k = Int(alto / 18); return (n <= k ? n : k - 1, false) }
+    var body: some View { let (k, larga) = Self.posti(v.count, alto); VStack(spacing: 0) {
+        ForEach(v.prefix(k)) { s in VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 8) { Circle().fill(Semaforo.luce(s.stato)?.1 ?? grigio).frame(width: 8, height: 8).frame(width: 12); Text(s.nome).font(.t(11.5, .semibold)).lineLimit(1); Spacer(minLength: 4)
+                if s.stato == "lavorando", let f = s.f { Barra(v: f, c: bianco, h: 4).frame(width: 84); Text("\(Int((f * 100).rounded()))%").font(.n(12)).frame(width: 36, alignment: .trailing) } else if !larga { Text(Sessioni.breve(s)).font(.t(11)).foregroundStyle(tenue).fixedSize() } }.frame(height: 18)
+            if larga { Text(Sessioni.parole(s)).font(.t(11)).foregroundStyle(tenue).lineLimit(1).padding(.leading, 20).frame(height: 14) } }.frame(height: larga ? 35 : 18, alignment: .top).contentShape(Rectangle()).onTapGesture { manda("apri=" + s.id) } }
+        if k < v.count { Text("e altre \(v.count - k) in corso…").font(.t(11.5)).foregroundStyle(tenue).padding(.leading, 20).frame(maxWidth: .infinity, alignment: .leading).frame(height: 18) } } } }
+
 struct Sessioni: View { let d = Dati.io; @ObservedObject var k0 = Dati.io.kClaude
+    static func breve(_ s: Ses) -> String { ["lavorando": "Al lavoro", "giallo": "Ti aspetta", "rosso": "Le serve il Mac", "operazione": "Operazione in corso", "errore": "Errore", "crediti": "Crediti finiti", "pausa": "In pausa"][s.stato] ?? "" }
     static func parole(_ s: Ses) -> String { let p = ["lavorando": "Al lavoro", "finito": "Finita", "giallo": "Ti chiede un permesso", "rosso": "Le serve il Mac", "operazione": "Finita, un'operazione continua", "errore": "Ferma per un errore", "crediti": "Crediti finiti", "pausa": "In pausa"][s.stato] ?? "Ferma"; return s.stato == "lavorando" && !s.dett.isEmpty ? p + " · " + s.dett : p }
     var body: some View { let v = Array(d.c.sessioni.prefix(5)); Quadro(h: 364) { VStack(alignment: .leading, spacing: 0) { Testa(t: "Sessioni", d: v.isEmpty ? "" : "\(d.c.sessioni.filter { $0.stato == "lavorando" }.count) al lavoro") { Ic(n: "ritroso") }.padding(.bottom, 10)
         if v.isEmpty { Text("Nessuna chat attiva").font(.t(12.5)).foregroundStyle(tenue).padding(.top, 14) }
@@ -451,6 +486,7 @@ final class Ospite: NSHostingView<AnyView> { override func acceptsFirstMouse(for
             for (n, k, lav) in [(3, 1, false), (6, 3, false), (14, 8, false), (5, 2, true), (30, 17, true)] { finti(n, k); d.c.lavori = lav ? tieni.lavori : []; s("step-\(n)", HStack(alignment: .top, spacing: 24) { Dash(); DashMedia() }) }
             d.c = tieni; d.stepLetti = []
             for n in 2...40 { for posti in [4, 6] { for k in 0..<n { finti(n, k); let r = righeStep(d.step, posti); if r.count != min(n, posti) || r.filter({ $0.inCorso }).count != 1 { print("SBAGLIATO", n, posti, k, r.count) } } } }; d.c = tieni; d.stepLetti = [] }
+        if d.c.altre.count > 1 { let o = d.ora; for k in 0..<3 { d.ora = (o / Claude.giro / Double(d.c.altre.count + 1)).rounded(.down) * Claude.giro * Double(d.c.altre.count + 1) + Double(k) * Claude.giro; s("turno-\(k)", DashMedia()) }; d.ora = o }
         let ve = d.c.icone; for n in [3, 6, 10, 17] { if ve.count >= 17 { d.c.icone = Array(ve.prefix(n)); s("icone-\(n)", HStack(alignment: .top, spacing: 20) { Dash(); DashMedia() }) } }; d.c.icone = ve
         func onda(_ b: Double, _ a: Double, _ f: Double) -> [Double] { (0..<60).map { let x = Double($0); return max(0, b + a * (0.5 * sin(x * 0.37 + f) + 0.32 * sin(x * 0.93 + f * 2.3) + 0.18 * sin(x * 2.1 + f))) } }
         let vero = d.linee, g = onda(5e6, 4.5e6, 1.2), su = onda(1.2e6, 1.1e6, 4), finto = Traffico(giu: g.last!, su: su.last!, g: g, s: su), ora = d.ora; var c = [Rete]()
