@@ -33,7 +33,7 @@
 | 🔋 **Batteria** | Carica, autonomia, cicli, temperatura e chi consuma di più | [Tempo Batteria](https://github.com/fabiopatimo02/tempo-batteria) |
 
 > [!IMPORTANT]
-> Dashboard, Sessioni e Pulizia hanno bisogno di un **Semaforo Claude più recente della 4.2.3**, che prepara i dati per i riquadri. Con la 4.2.3 o una versione precedente restano vuoti. Tutti gli altri funzionano da subito.
+> Dashboard, Sessioni e Pulizia hanno bisogno di **Semaforo Claude 4.3** o più recente, che prepara i dati per i riquadri. Con una versione precedente restano vuoti.
 
 <img src="immagini/altri.png" alt="Sessioni, Storico, Pulizia e Batteria" width="100%">
 

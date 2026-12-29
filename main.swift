@@ -275,7 +275,24 @@ enum Tipo: String, CaseIterable { case claude, sessioni, pulizia, storico, risor
     var misura: NSSize { switch self { case .claude: return [NSSize(width: 364, height: 486), NSSize(width: 364, height: 170), NSSize(width: 170, height: 170)][taglia]; case .sessioni, .storico: return NSSize(width: 364, height: 376); case .batteria: return NSSize(width: taglia == 0 ? 364 : 170, height: 170); default: return NSSize(width: 364, height: 170) } }
     @MainActor var vista: AnyView { switch self { case .claude: return taglia == 0 ? AnyView(Dash()) : taglia == 1 ? AnyView(DashMedia()) : AnyView(DashPiccola()); case .sessioni: return AnyView(Sessioni()); case .pulizia: return AnyView(Pulizia()); case .storico: return AnyView(Storico()); case .risorse: return AnyView(Risorse()); case .rete: return AnyView(Rete()); case .batteria: return AnyView(Batteria(media: taglia == 0)) } }
 }
-final class Riquadro: NSPanel { var tipo = Tipo.claude; override var canBecomeKey: Bool { false }; override var canBecomeMain: Bool { false } }
+final class Riquadro: NSPanel { var tipo = Tipo.claude
+    /// Si trascina da qualsiasi punto, anche partendo da un pulsante: dopo 4 punti il clic si annulla e si sposta il riquadro.
+    var preso: (mouse: NSPoint, origine: NSPoint)?, sposta = false
+    override func sendEvent(_ e: NSEvent) {
+        let qui = convertPoint(toScreen: e.locationInWindow)
+        switch e.type {
+        case .leftMouseDown: preso = pref.bool(forKey: "fermi") ? nil : (qui, frame.origin); sposta = false
+        case .leftMouseDragged:
+            guard let p = preso else { break }
+            if !sposta, hypot(qui.x - p.mouse.x, qui.y - p.mouse.y) < 4 { break }
+            if !sposta { sposta = true; if let su = NSEvent.mouseEvent(with: .leftMouseUp, location: NSPoint(x: -500, y: -500), modifierFlags: [], timestamp: e.timestamp, windowNumber: windowNumber, context: nil, eventNumber: e.eventNumber, clickCount: 1, pressure: 0) { super.sendEvent(su) } }
+            setFrameOrigin(NSPoint(x: p.origine.x + qui.x - p.mouse.x, y: p.origine.y + qui.y - p.mouse.y)); return
+        case .leftMouseUp: preso = nil; if sposta { sposta = false; App.io.dentro(self); return }
+        default: break
+        }
+        super.sendEvent(e)
+    }
+    override var canBecomeKey: Bool { false }; override var canBecomeMain: Bool { false } }
 final class Ospite: NSHostingView<AnyView> { override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true }
     override func menu(for e: NSEvent) -> NSMenu? { (window as? Riquadro).map { App.io.menu($0.tipo) } }
     override var mouseDownCanMoveWindow: Bool { true } }
@@ -293,8 +310,14 @@ final class Ospite: NSHostingView<AnyView> { override func acceptsFirstMouse(for
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { App.io.finestre.values.forEach { App.io.dentro($0) } } }
         if finestre.isEmpty, Strumento.allCases.allSatisfy({ !$0.installato }), Moto.prova == nil { nessuno(); NSApp.terminate(nil) }
         regola(); if Moto.prova != nil { print("riquadri:", finestre.keys.map { $0.rawValue }.sorted().joined(separator: " "), "| menu:", menu(.claude).items.map { $0.title }.filter { !$0.isEmpty }.joined(separator: ", ")); fflush(stdout) }
-        if let dove = Moto.prova { var n = 0; let t = Timer(timeInterval: 8, repeats: true) { _ in MainActor.assumeIsolated { n += 1; App.io.scatta(dove, n); if n == 1 { App.io.premi() }; print("scatto \(n): animazioni \(Moto.fatte)"); fflush(stdout) } }; RunLoop.main.add(t, forMode: .common) }
+        if let dove = Moto.prova { var n = 0; let t = Timer(timeInterval: 8, repeats: true) { _ in MainActor.assumeIsolated { n += 1; App.io.scatta(dove, n); if n == 1 { App.io.premi(); App.io.trascina() }; print("scatto \(n): animazioni \(Moto.fatte)"); fflush(stdout) } }; RunLoop.main.add(t, forMode: .common) }
     }
+    /// Solo per le prove: trascina di (60, -40) partendo dal testo, dalla barra e da un pulsante; poi con la posizione bloccata.
+    func trascina() { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated { guard let w = self.finestre[.claude] else { return }
+        for (n, x, y, fermi) in [("testo", 200.0, 440.0, false), ("barra", 150, 300, false), ("pulsante", 182, 29, false), ("bloccato", 200, 440, true)] { pref.set(fermi, forKey: "fermi"); w.setFrameOrigin(NSPoint(x: 300, y: 200)); let a = w.frame.origin
+            for (t, d) in [(NSEvent.EventType.leftMouseDown, 0.0), (.leftMouseDragged, 0.05), (.leftMouseDragged, 0.5), (.leftMouseDragged, 1), (.leftMouseUp, 1)] { let s = NSPoint(x: a.x + x + 60 * d, y: a.y + y - 40 * d)
+                if let e = NSEvent.mouseEvent(with: t, location: w.convertPoint(fromScreen: s), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1) { w.sendEvent(e) } }
+            print("trascina \(n): \(w.frame.minX - a.x), \(w.frame.minY - a.y)") }; pref.removeObject(forKey: "fermi"); fflush(stdout) } } }
     /// Solo per le prove: clic finti sui tre pulsanti della dashboard.
     func premi() { guard let w = finestre[.claude] else { return }; for x in [70.0, 182, 294] { for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
         if let e = NSEvent.mouseEvent(with: t, location: NSPoint(x: x, y: 29), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1) { NSApp.postEvent(e, atStart: false) } } } }
@@ -323,7 +346,7 @@ final class Ospite: NSHostingView<AnyView> { override func acceptsFirstMouse(for
     func mostra(_ t: Tipo) {
         finestre[t]?.orderOut(nil); let m = t.misura
         let w = Riquadro(contentRect: NSRect(origin: .zero, size: m), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        w.tipo = t; w.isOpaque = false; w.backgroundColor = .clear; w.hasShadow = true; w.isReleasedWhenClosed = false; w.hidesOnDeactivate = false; w.isMovableByWindowBackground = !pref.bool(forKey: "fermi"); w.animationBehavior = .none
+        w.tipo = t; w.isOpaque = false; w.backgroundColor = .clear; w.hasShadow = true; w.isReleasedWhenClosed = false; w.hidesOnDeactivate = false; w.isMovableByWindowBackground = false; w.animationBehavior = .none
         w.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1); w.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
         w.appearance = NSAppearance(named: .darkAqua); w.contentView = Ospite(rootView: t.vista); w.setContentSize(m)
         if let p = pref.array(forKey: "posto." + t.rawValue) as? [Double], p.count == 2 { w.setFrameTopLeftPoint(NSPoint(x: p[0], y: p[1])) } else { w.setFrameTopLeftPoint(posto(m)) }
@@ -347,7 +370,7 @@ final class Ospite: NSHostingView<AnyView> { override func acceptsFirstMouse(for
     }
     @objc func taglia(_ i: NSMenuItem) { guard let v = i.representedObject as? [String], let t = Tipo(rawValue: v[0]) else { return }; pref.set(Int(v[1]) ?? 0, forKey: "taglia." + t.rawValue); mostra(t); regola() }
     @objc func cambia(_ i: NSMenuItem) { guard let k = i.representedObject as? String, let t = Tipo(rawValue: k) else { return }; if let w = finestre[t] { w.orderOut(nil); finestre[t] = nil; accesi.removeAll { $0 == t }; regola() } else { accendi(t) } }
-    @objc func blocca() { let f = !pref.bool(forKey: "fermi"); pref.set(f, forKey: "fermi"); finestre.values.forEach { $0.isMovableByWindowBackground = !f } }
+    @objc func blocca() { let f = !pref.bool(forKey: "fermi"); pref.set(f, forKey: "fermi") }
     @objc func ordina() { let v = Tipo.allCases.filter { finestre[$0] != nil }; for t in v { pref.removeObject(forKey: "posto." + t.rawValue); finestre[t]?.orderOut(nil); finestre[t] = nil }; for t in v { mostra(t) }; regola() }
     @objc func login() { if SMAppService.mainApp.status == .enabled { try? SMAppService.mainApp.unregister() } else { try? SMAppService.mainApp.register() } }
     @objc func esci() { NSApp.terminate(nil) }
