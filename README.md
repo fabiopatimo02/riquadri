@@ -1,0 +1,124 @@
+<div align="center">
+
+<img src="immagini/copertina.png" alt="Riquadri" width="100%">
+
+# 🪟 Riquadri
+
+**Widget dal vivo sulla scrivania del Mac: Claude, risorse, Internet e batteria, sempre aggiornati e quasi a consumo zero.**
+
+![Versione](https://img.shields.io/badge/versione-1.0-0D8C9E)
+![macOS](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white)
+![Swift](https://img.shields.io/badge/Swift-SwiftUI-F05138?logo=swift&logoColor=white)
+![Dipendenze](https://img.shields.io/badge/dipendenze-nessuna-2ea44f)
+![Lingua](https://img.shields.io/badge/lingua-italiano-009246)
+
+[I riquadri](#-i-riquadri) · [Installazione](#-installazione) · [Come si usano](#-come-si-usano) · [Come funziona](#%EF%B8%8F-come-funziona) · [I prompt usati](#-i-prompt-che-lhanno-creato)
+
+</div>
+
+---
+
+## ✨ I riquadri
+
+**Ogni riquadro compare solo se il suo strumento è installato.** Se manca, non c'è nemmeno nel menu.
+
+| Riquadro | Cosa mostra | Strumento |
+|---|---|---|
+| 🚦 **Dashboard di Claude** | Semaforo, azione in corso, barre di avanzamento, tutte le icone con accanto cosa succede, crediti e contesto. Pulsanti: Pausa, Nuova chat, Crea skill | [Semaforo Claude](https://github.com/fabiopatimo02/semaforo-claude) |
+| 💬 **Sessioni** | Le chat attive e quelle che ti aspettano | Semaforo Claude |
+| 🧹 **Pulizia** | Quanto spazio puoi liberare | Semaforo Claude |
+| 🕘 **Storico** | Le operazioni degli ultimi 7 giorni | Semaforo Claude |
+| 🧠 **Risorse del Mac** | CPU, GPU, RAM, scambio, SSD e temperature | [Risorse Mac](https://github.com/fabiopatimo02/risorse-mac) |
+| 📶 **Internet** | Download, upload e grafico. Con l'hotspot: tacche, 4G/5G, operatore, giga usati, batteria dell'iPhone, roaming | [Velocità Rete](https://github.com/fabiopatimo02/velocita-rete) |
+| 🔋 **Batteria** | Carica, autonomia, cicli, temperatura e chi consuma di più | [Tempo Batteria](https://github.com/fabiopatimo02/tempo-batteria) |
+
+> [!IMPORTANT]
+> Dashboard, Sessioni e Pulizia hanno bisogno di un **Semaforo Claude più recente della 4.2.3**, che prepara i dati per i riquadri. Con la 4.2.3 o una versione precedente restano vuoti. Tutti gli altri funzionano da subito.
+
+<img src="immagini/altri.png" alt="Sessioni, Storico, Pulizia e Batteria" width="100%">
+
+**Internet con l'hotspot dell'iPhone:** collegato, in roaming, senza campo, senza connessione.
+
+<img src="immagini/hotspot.png" alt="Il riquadro Internet con l'hotspot" width="80%">
+
+I dati nelle immagini sono d'esempio.
+
+---
+
+## 📦 Installazione
+
+**Serve:** macOS 14 o più recente, gli strumenti per sviluppatori di Apple e almeno uno degli strumenti qui sopra.
+
+```bash
+xcode-select --install          # solo la prima volta, se non li hai
+git clone https://github.com/fabiopatimo02/riquadri.git
+cd riquadri
+./installa.sh
+```
+
+**Toglierla:** `./disinstalla.sh` (la sposta nel Cestino).
+
+---
+
+## 👆 Come si usano
+
+- **Spostarli:** trascinali dove vuoi. La posizione resta.
+- **Tasto destro su un riquadro:** scegli quali vedere, cambia misura (dashboard e batteria), blocca la posizione, rimettili in ordine, falli aprire all'accensione del Mac.
+- **Colori:** il bianco vuol dire tutto a posto. Arancione e rosso compaiono quando c'è qualcosa da guardare. Crediti, contesto, download e upload hanno i colori dei loro strumenti.
+
+> [!TIP]
+> Se usi **ho.**, che passa dalla rete Vodafone: `defaults write com.riquadri.app ho -bool true`
+
+---
+
+## ⚙️ Come funziona
+
+Non sono widget di Apple: quelli si aggiornano quando decide macOS. Sono finestre al livello della scrivania, dal vivo.
+
+- **Coperti dalle finestre:** non si legge e non si disegna niente. Con l'hotspot resta una lettura al minuto, per contare i giga.
+- **Animazioni:** le fa il motore grafico di macOS, chiedendo fino a 120 Hz per circa mezzo secondo, poi tutto si ferma. Con il risparmio energetico il limite è 60 Hz.
+- **Consumi misurati** su un MacBook con M4 Pro: tutti e sette in movimento circa 1% di un core e 30 MB di memoria (solo l'app, senza il lavoro grafico di macOS).
+
+| File | Cosa fa |
+|---|---|
+| [`main.swift`](main.swift) | I riquadri, le finestre e il menu |
+| [`moto.swift`](moto.swift) | Barre, luci e grafici animati |
+| [`rete.swift`](rete.swift) | Il riquadro Internet e l'hotspot dell'iPhone |
+| [`letture.swift`](letture.swift), [`smc.c`](smc.c) | Contatori del Mac e temperature |
+
+> [!NOTE]
+> Le velocità arrivano dai contatori del Mac, senza generare traffico. Solo con l'hotspot, per trovare l'operatore, fa tre piccole domande DNS a OpenDNS e Team Cymru: ricevono l'indirizzo Internet della connessione. I dati dell'iPhone arrivano da una parte di macOS non documentata, che può cambiare con gli aggiornamenti.
+
+---
+
+## 🆕 Novità
+
+| Versione | Data | Cosa è arrivato |
+|---|---|---|
+| **1.0** | 29/12/2026 | I primi sette riquadri |
+
+---
+
+## 💬 I prompt che l'hanno creato
+
+<details>
+<summary><b>Mostra i prompt</b></summary>
+
+1. sei capace di creare dei widget per mac dei tool che ho creato? un widget per una dashboard generale dello stato di claude, uno per le sessioni, per la pulizia, per lo storico, per le risorse del mac, per la rete internet e anche della batteria
+2. includi nella dashboard anche il semaforo, le icone e la barra di avanzamento
+3. avendo più spazio puoi scrivere anche l'azione in corso
+4. i widget devono avere un refresh rate adattivo da 0 a 120hz: animazioni fluide ma a impatto zero
+5. per il widget di internet, quando è connesso tramite hotspot com'è la grafica?
+6. upload in verde e download in arancio
+7. colora contesto e crediti e usa le icone dedicate
+8. il widget deve contenere tutte le icone, anche se sono più di 5
+9. aggiungi anche il pulsante "crea una skill"
+10. se per esempio non viene installata la repo della rete non compare nulla
+
+</details>
+
+---
+
+<div align="center">
+<sub>Fatto su un Mac, in italiano, con Claude Code. Licenza MIT.</sub>
+</div>
