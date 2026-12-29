@@ -215,7 +215,7 @@ struct Dash: View { let d = Dati.io; @ObservedObject var k0 = Dati.io.kClaude
         if d.c.lavora { Tasto(i: "pause.fill", t: "Pausa") { manda("pausa=" + d.c.id) } } else if d.c.stato == "pausa" { Tasto(i: "play.fill", t: "Riprendi") { manda("riprendi=" + d.c.id) } } else { Tasto(i: "arrow.up.forward.app", t: "Apri la chat", attivo: !d.c.id.isEmpty) { manda("apri=" + d.c.id) } }
         Tasto(i: "plus.bubble", t: "Nuova chat", attivo: d.c.ci) { manda("nuova") }
         Tasto(i: "puzzlepiece.extension", t: "Crea skill", attivo: d.c.ci) { manda("skill") }.help("Apre una nuova chat: descrivi il lavoro da ripetere e Claude scrive la skill") } }
-    @ViewBuilder var impegno: some View { if let i = d.c.impegno { HStack(spacing: 6) { IcStato(n: i.i, h: 12).padding(.leading, -2); Text(i.t).font(.n(12, .medium)).lineLimit(1) }.frame(height: 15) } }
+    @ViewBuilder var impegno: some View { if let i = d.c.impegno { HStack(spacing: 6) { IcStato(n: i.i, h: 12).padding(.leading, -2); Text(i.t).font(.n(12, .medium)).lineLimit(1) }.frame(height: 15).padding(.top, d.c.motivo.isEmpty ? 5 : 3) } }
     var body: some View { Quadro(h: 558) { VStack(alignment: .leading, spacing: 14) {
         HStack(alignment: .center, spacing: 15) { Semaforo(stato: d.c.ci ? d.c.stato : "", h: 118)
             // le scritte stanno dentro l'altezza del semaforo: prima riga in cima, ultima in fondo
