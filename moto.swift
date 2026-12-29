@@ -35,16 +35,37 @@ struct BarraViva: NSViewRepresentable { let v: Double?, c: NSColor
     func updateNSView(_ n: V, context: Context) { guard n.primo || n.v != v || n.c != c else { return }; let a = !n.primo; n.primo = false; n.v = v; n.c = c; n.metti(a) }
 }
 
-struct LuceViva: NSViewRepresentable { let accesa: Bool, c: NSColor, spenta: NSColor, raggio: CGFloat
-    final class V: Tela { let luce = CALayer(); var accesa: Bool?, c = NSColor.white, spenta = NSColor.gray, raggio: CGFloat = 7
+/// Le stesse regole della barra dei menu: il bianco sale mentre Claude lavora, giallo e rosso lampeggiano se aspetta te, la pausa lampeggia insieme.
+enum Ritmo: Equatable { case fisso, sale(Int), lampeggia }
+
+/// Le luci che si muovono sono un ciclo affidato una volta sola al motore grafico: l'app non si risveglia a ogni scatto.
+/// Coperto, o con "Riduci movimento", il ciclo si toglie del tutto.
+struct LuceViva: NSViewRepresentable { let accesa: Bool, c: NSColor, spenta: NSColor, raggio: CGFloat; var ritmo = Ritmo.fisso
+    final class V: Tela { let luce = CALayer(); var accesa: Bool?, c = NSColor.white, spenta = NSColor.gray, raggio: CGFloat = 7, ritmo = Ritmo.fisso
         override init(frame f: NSRect) { super.init(frame: f); luce.shadowOpacity = 0.55; luce.shadowOffset = .zero; luce.opacity = 0; layer?.addSublayer(luce) }
         required init?(coder: NSCoder) { nil }
-        override func layout() { super.layout(); Moto.subito { layer?.cornerRadius = bounds.width / 2; luce.frame = bounds; luce.cornerRadius = bounds.width / 2; luce.shadowPath = CGPath(ellipseIn: bounds, transform: nil); luce.shadowRadius = raggio } } }
+        override func layout() { super.layout(); Moto.subito { layer?.cornerRadius = bounds.width / 2; luce.frame = bounds; luce.cornerRadius = bounds.width / 2; luce.shadowPath = CGPath(ellipseIn: bounds, transform: nil); luce.shadowRadius = raggio } }
+        override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); NotificationCenter.default.removeObserver(self); NSWorkspace.shared.notificationCenter.removeObserver(self)
+            guard let window else { return }
+            NotificationCenter.default.addObserver(self, selector: #selector(gira), name: NSWindow.didChangeOcclusionStateNotification, object: window)
+            NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(gira), name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil); gira() }
+        /// Accende o toglie il ciclo. Le tre luci partono dallo stesso orologio, quindi restano sempre in fila.
+        @objc func gira() {
+            guard ritmo != .fisso, !Moto.fermo, Moto.prova != nil || window?.occlusionState.contains(.visible) == true else { luce.removeAnimation(forKey: "ciclo"); return }
+            guard luce.animation(forKey: "ciclo") == nil else { return }
+            let x = CAKeyframeAnimation(keyPath: "opacity"); x.calculationMode = .discrete; x.repeatCount = .infinity; x.isRemovedOnCompletion = false
+            switch ritmo { case .sale(let i): x.duration = 1.35; x.values = (0..<3).map { $0 == 2 - i ? 1 : 0 }; x.keyTimes = [0, 0.3333, 0.6667, 1]
+            default: x.duration = 1.2; x.values = [1, 0]; x.keyTimes = [0, 0.5, 1] }
+            x.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 15, preferred: 10)      // cambia due volte al secondo: non serve di più
+            x.beginTime = luce.convertTime((CACurrentMediaTime() / x.duration).rounded(.down) * x.duration, from: nil); luce.add(x, forKey: "ciclo") } }
     func makeNSView(context: Context) -> V { V() }
-    func updateNSView(_ n: V, context: Context) { guard n.accesa != accesa || (accesa && n.c != c) else { return }
+    static func dismantleNSView(_ n: V, coordinator: ()) { NotificationCenter.default.removeObserver(n); NSWorkspace.shared.notificationCenter.removeObserver(n) }
+    func updateNSView(_ n: V, context: Context) { guard n.accesa != accesa || n.ritmo != ritmo || (accesa && n.c != c) else { return }
         let primo = n.accesa == nil, da = n.luce.presentation()?.opacity ?? n.luce.opacity, col = n.luce.backgroundColor; n.accesa = accesa; n.raggio = raggio
-        Moto.subito { n.layer?.backgroundColor = spenta.cgColor; if accesa { n.c = c; n.luce.backgroundColor = c.cgColor; n.luce.shadowColor = c.cgColor }; n.luce.opacity = accesa ? 1 : 0 }
-        if !primo { Moto.anima(n.luce, "opacity", da: da, a: accesa ? 1 : 0, 0.45); if accesa, let col, da > 0.5 { Moto.anima(n.luce, "backgroundColor", da: col, a: c.cgColor) } } }
+        if n.ritmo != ritmo { n.luce.removeAnimation(forKey: "ciclo"); n.ritmo = ritmo }
+        Moto.subito { n.layer?.backgroundColor = spenta.cgColor; if accesa || ritmo != .fisso { n.c = c; n.luce.backgroundColor = c.cgColor; n.luce.shadowColor = c.cgColor }; n.luce.opacity = accesa ? 1 : 0 }
+        if !primo, ritmo == .fisso { Moto.anima(n.luce, "opacity", da: da, a: accesa ? 1 : 0, 0.45); if accesa, let col, da > 0.5 { Moto.anima(n.luce, "backgroundColor", da: col, a: c.cgColor) } }
+        n.gira() }
 }
 
 /// Il grafico: a ogni lettura scivola di un passo verso sinistra e si riferma.
@@ -61,4 +82,15 @@ struct LineaViva: NSViewRepresentable { let v: [Double], x: [Double]?, c: NSColo
     func makeNSView(context: Context) -> V { V() }
     func updateNSView(_ n: V, context: Context) { guard n.v != v || n.x != x || n.giro != giro else { return }; let primo = n.giro < 0, nuovo = n.giro != giro; n.v = v; n.x = x; n.giro = giro
         Moto.subito { n.riga.strokeColor = c.cgColor; n.area.colors = [c.withAlphaComponent(0.3).cgColor, c.withAlphaComponent(0.02).cgColor] }; n.metti(!primo && nuovo && x == nil) }
+}
+
+/// Prova: legge dal motore grafico quale luce è accesa, per tre secondi e per ogni stato.
+@MainActor func provaLuci() {
+    _ = NSApplication.shared; let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 60, height: 110), styleMask: .borderless, backing: .buffered, defer: false); w.isReleasedWhenClosed = false
+    let h = NSHostingView(rootView: Semaforo(stato: "fermo")); w.contentView = h; w.orderFrontRegardless()
+    func luci(_ v: NSView) -> [LuceViva.V] { (v as? LuceViva.V).map { [$0] } ?? v.subviews.flatMap(luci) }
+    for s in ["lavorando", "giallo", "rosso", "pausa", "finito", "errore", "crediti", "lavorando"] {
+        h.rootView = Semaforo(stato: s); RunLoop.main.run(until: Date().addingTimeInterval(0.7)); var visti: [String] = []
+        for _ in 0..<30 { RunLoop.main.run(until: Date().addingTimeInterval(0.1)); let q = luci(h).sorted { $0.convert(NSPoint.zero, to: h).y < $1.convert(NSPoint.zero, to: h).y }.map { ($0.luce.presentation()?.opacity ?? $0.luce.opacity) > 0.5 ? "O" : "." }.joined(); if visti.last != q { visti.append(q) } }
+        print(s, visti.joined(separator: " ")) }
 }

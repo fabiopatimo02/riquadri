@@ -6,7 +6,7 @@
 
 **Widget dal vivo sulla scrivania del Mac: Claude, risorse, Internet e batteria, sempre aggiornati e quasi a consumo zero.**
 
-![Versione](https://img.shields.io/badge/versione-1.1-0D8C9E)
+![Versione](https://img.shields.io/badge/versione-1.0.1-0D8C9E)
 ![macOS](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white)
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI-F05138?logo=swift&logoColor=white)
 ![Dipendenze](https://img.shields.io/badge/dipendenze-nessuna-2ea44f)
@@ -81,6 +81,7 @@ Non sono widget di Apple: quelli si aggiornano quando decide macOS. Sono finestr
 
 - **Coperti dalle finestre:** non si legge e non si disegna niente. Con l'hotspot resta una lettura al minuto, per contare i giga.
 - **Animazioni:** le fa il motore grafico di macOS, chiedendo fino a 120 Hz per circa mezzo secondo, poi tutto si ferma. Con il risparmio energetico il limite è 60 Hz.
+- **Luci del semaforo:** scattano circa due volte al secondo e le muove il motore grafico, senza risvegliare l'app. Stanno ferme se il riquadro è coperto o se in macOS è acceso "Riduci movimento".
 - **Consumi misurati** su un MacBook con M4 Pro: tutti e sette in movimento circa 1% di un core e 30 MB di memoria (solo l'app, senza il lavoro grafico di macOS).
 
 | File | Cosa fa |
@@ -101,7 +102,7 @@ Non sono widget di Apple: quelli si aggiornano quando decide macOS. Sono finestr
 
 | Versione | Data | Cosa è arrivato |
 |---|---|---|
-| **1.1** | 29/12/2026 | **Tre misure** per ogni riquadro. **Step** nella dashboard: se sono troppi si vedono quelli vicini a quello in corso. Cerca e Nuova chat anche nella Media delle Sessioni. Lo storico lascia la dashboard e ha una **finestra con filtri**. Ogni riquadro si ridisegna solo quando cambiano i suoi dati |
+| **1.0.1** | 29/12/2026 | **Il semaforo si muove** come nella barra dei menu: il bianco sale mentre Claude lavora, giallo e rosso lampeggiano se aspetta te. **Tre misure** per ogni riquadro. **Step** nella dashboard: se sono troppi si vedono quelli vicini a quello in corso. Cerca e Nuova chat anche nella Media delle Sessioni. Lo storico lascia la dashboard e ha una **finestra con filtri**. Ogni riquadro si ridisegna solo quando cambiano i suoi dati |
 | **1.0** | 29/12/2026 | I primi sette riquadri |
 
 ---
@@ -125,6 +126,7 @@ Non sono widget di Apple: quelli si aggiornano quando decide macOS. Sono finestr
 12. sotto la barra di avanzamento aggiungerei anche gli step, con percentuale e nome del processo. se son troppi step cerca di adattare
 13. per la versione media delle sessioni implementa anche i tasti presenti nella grande
 14. per il widget del semaforo togli lo storico e dedicagli una finestra, con tutti i filtri utili e tutte le info
+15. il semaforo non si anima mentre lavora: sistema questo bug e ottimizzalo in prestazioni e consumi
 
 </details>
 
