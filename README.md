@@ -6,7 +6,7 @@
 
 **Widget dal vivo sulla scrivania del Mac: Claude, risorse, Internet e batteria, sempre aggiornati e quasi a consumo zero.**
 
-![Versione](https://img.shields.io/badge/versione-1.0-0D8C9E)
+![Versione](https://img.shields.io/badge/versione-1.1-0D8C9E)
 ![macOS](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white)
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI-F05138?logo=swift&logoColor=white)
 ![Dipendenze](https://img.shields.io/badge/dipendenze-nessuna-2ea44f)
@@ -24,18 +24,22 @@
 
 | Riquadro | Cosa mostra | Strumento |
 |---|---|---|
-| 🚦 **Dashboard di Claude** | Semaforo, azione in corso, barre di avanzamento, tutte le icone con accanto cosa succede, crediti e contesto. Pulsanti: Pausa, Nuova chat, Crea skill | [Semaforo Claude](https://github.com/fabiopatimo02/semaforo-claude) |
-| 💬 **Sessioni** | Le chat attive e quelle che ti aspettano | Semaforo Claude |
+| 🚦 **Dashboard di Claude** | Semaforo, azione in corso, barra di avanzamento con i singoli step (nome, sottobarra e percentuale), tutte le icone con accanto cosa succede, crediti e contesto. Pulsanti: Pausa, Nuova chat, Crea skill | [Semaforo Claude](https://github.com/fabiopatimo02/semaforo-claude) |
+| 💬 **Sessioni** | Le chat attive e quelle che ti aspettano. Pulsanti: Cerca, Nuova chat | Semaforo Claude |
 | 🧹 **Pulizia** | Quanto spazio puoi liberare | Semaforo Claude |
-| 🕘 **Storico** | Le operazioni degli ultimi 7 giorni | Semaforo Claude |
+| 🕘 **Storico** | Le operazioni degli ultimi 7 giorni. Apre la finestra dello storico, con filtri e dettagli | Semaforo Claude |
 | 🧠 **Risorse del Mac** | CPU, GPU, RAM, scambio, SSD e temperature | [Risorse Mac](https://github.com/fabiopatimo02/risorse-mac) |
 | 📶 **Internet** | Download, upload e grafico. Con l'hotspot: tacche, 4G/5G, operatore, giga usati, batteria dell'iPhone, roaming | [Velocità Rete](https://github.com/fabiopatimo02/velocita-rete) |
 | 🔋 **Batteria** | Carica, autonomia, cicli, temperatura e chi consuma di più | [Tempo Batteria](https://github.com/fabiopatimo02/tempo-batteria) |
 
 > [!IMPORTANT]
-> Dashboard, Sessioni e Pulizia hanno bisogno di **Semaforo Claude 4.3** o più recente, che prepara i dati per i riquadri. Con una versione precedente restano vuoti.
+> Dashboard, Sessioni e Pulizia hanno bisogno di **Semaforo Claude 4.3** o più recente, che prepara i dati per i riquadri. Con una versione precedente restano vuoti. Se hai già la 4.3 ma il riquadro Storico non apre la sua finestra, riscaricala: è stata aggiunta poco dopo.
 
 <img src="immagini/altri.png" alt="Sessioni, Storico, Pulizia e Batteria" width="100%">
+
+**Tre misure per ogni riquadro:** Piccola, Media e Grande.
+
+<img src="immagini/misure.png" alt="Ogni riquadro in tre misure" width="100%">
 
 **Internet con l'hotspot dell'iPhone:** collegato, in roaming, senza campo, senza connessione.
 
@@ -63,7 +67,7 @@ cd riquadri
 ## 👆 Come si usano
 
 - **Spostarli:** trascinali dove vuoi. La posizione resta.
-- **Tasto destro su un riquadro:** scegli quali vedere, cambia misura (dashboard e batteria), blocca la posizione, rimettili in ordine, falli aprire all'accensione del Mac.
+- **Tasto destro su un riquadro:** scegli quali vedere e la misura (Piccola, Media o Grande), blocca la posizione, rimettili in ordine, falli aprire all'accensione del Mac.
 - **Colori:** il bianco vuol dire tutto a posto. Arancione e rosso compaiono quando c'è qualcosa da guardare. Crediti, contesto, download e upload hanno i colori dei loro strumenti.
 
 > [!TIP]
@@ -82,6 +86,8 @@ Non sono widget di Apple: quelli si aggiornano quando decide macOS. Sono finestr
 | File | Cosa fa |
 |---|---|
 | [`main.swift`](main.swift) | I riquadri, le finestre e il menu |
+| [`misure.swift`](misure.swift) | Le tre misure di ogni riquadro |
+| [`passi.swift`](passi.swift) | Gli step nella dashboard |
 | [`moto.swift`](moto.swift) | Barre, luci e grafici animati |
 | [`rete.swift`](rete.swift) | Il riquadro Internet e l'hotspot dell'iPhone |
 | [`letture.swift`](letture.swift), [`smc.c`](smc.c) | Contatori del Mac e temperature |
@@ -95,6 +101,7 @@ Non sono widget di Apple: quelli si aggiornano quando decide macOS. Sono finestr
 
 | Versione | Data | Cosa è arrivato |
 |---|---|---|
+| **1.1** | 29/12/2026 | **Tre misure** per ogni riquadro. **Step** nella dashboard: se sono troppi si vedono quelli vicini a quello in corso. Cerca e Nuova chat anche nella Media delle Sessioni. Lo storico lascia la dashboard e ha una **finestra con filtri**. Ogni riquadro si ridisegna solo quando cambiano i suoi dati |
 | **1.0** | 29/12/2026 | I primi sette riquadri |
 
 ---
@@ -114,6 +121,10 @@ Non sono widget di Apple: quelli si aggiornano quando decide macOS. Sono finestr
 8. il widget deve contenere tutte le icone, anche se sono più di 5
 9. aggiungi anche il pulsante "crea una skill"
 10. se per esempio non viene installata la repo della rete non compare nulla
+11. aggiungi delle opzioni per scegliere la dimensione per ogni widget
+12. sotto la barra di avanzamento aggiungerei anche gli step, con percentuale e nome del processo. se son troppi step cerca di adattare
+13. per la versione media delle sessioni implementa anche i tasti presenti nella grande
+14. per il widget del semaforo togli lo storico e dedicagli una finestra, con tutti i filtri utili e tutte le info
 
 </details>
 
