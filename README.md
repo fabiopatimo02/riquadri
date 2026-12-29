@@ -6,7 +6,7 @@
 
 **Widget dal vivo sulla scrivania del Mac: Claude, risorse, Internet e batteria, sempre aggiornati e quasi a consumo zero.**
 
-![Versione](https://img.shields.io/badge/versione-1.0.1-0D8C9E)
+![Versione](https://img.shields.io/badge/versione-1.0.2-0D8C9E)
 ![macOS](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white)
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI-F05138?logo=swift&logoColor=white)
 ![Dipendenze](https://img.shields.io/badge/dipendenze-nessuna-2ea44f)
@@ -24,7 +24,7 @@
 
 | Riquadro | Cosa mostra | Strumento |
 |---|---|---|
-| 🚦 **Dashboard di Claude** | Semaforo, azione in corso, barra di avanzamento con i singoli step (nome, sottobarra e percentuale), tutte le icone con accanto cosa succede, crediti e contesto. Pulsanti: Pausa, Nuova chat, Crea skill | [Semaforo Claude](https://github.com/fabiopatimo02/semaforo-claude) |
+| 🚦 **Dashboard di Claude** | Semaforo, azione in corso, barra di avanzamento con i singoli step (nome, sottobarra e percentuale), quanto manca in totale, tutte le icone con accanto cosa succede, crediti e contesto. Pulsanti: Pausa, Nuova chat, Crea skill | [Semaforo Claude](https://github.com/fabiopatimo02/semaforo-claude) |
 | 💬 **Sessioni** | Le chat attive e quelle che ti aspettano. Pulsanti: Cerca, Nuova chat | Semaforo Claude |
 | 🧹 **Pulizia** | Quanto spazio puoi liberare | Semaforo Claude |
 | 🕘 **Storico** | Le operazioni degli ultimi 7 giorni. Apre la finestra dello storico, con filtri e dettagli | Semaforo Claude |
@@ -102,6 +102,7 @@ Non sono widget di Apple: quelli si aggiornano quando decide macOS. Sono finestr
 
 | Versione | Data | Cosa è arrivato |
 |---|---|---|
+| **1.0.2** | 29/12/2026 | Nella dashboard, in tutte e tre le misure, **quanto manca in totale** alla fine del lavoro |
 | **1.0.1** | 29/12/2026 | **Il semaforo si muove** come nella barra dei menu: il bianco sale mentre Claude lavora, giallo e rosso lampeggiano se aspetta te. **Tre misure** per ogni riquadro. **Step** nella dashboard: se sono troppi si vedono quelli vicini a quello in corso. Cerca e Nuova chat anche nella Media delle Sessioni. Lo storico lascia la dashboard e ha una **finestra con filtri**. Ogni riquadro si ridisegna solo quando cambiano i suoi dati |
 | **1.0** | 29/12/2026 | I primi sette riquadri |
 
