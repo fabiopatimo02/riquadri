@@ -16,8 +16,11 @@ struct Opera: Identifiable { var id: Int, t = "", nota = "", dett = "", manca = 
 struct Icona: Identifiable { var id: Int, i = "", t = "", d = "" }
 struct Ses: Identifiable { var id = "", nome = "", stato = "", dett = "", ts = 0.0 }
 struct Claude {
+    static let livelli = ["leaf.fill", "fiamma", "bolt.fill", "atomo"]
+    /// Le icone senza l'impegno, che nella dashboard grande sta sotto il titolo della sessione.
+    var strumenti: [Icona] { icone.filter { !Self.livelli.contains($0.i) }.enumerated().map { Icona(id: $0.offset, i: $0.element.i, t: $0.element.t, d: $0.element.d) } }
     var ci = false, stato = "fermo", frase = "Sono fermo", id = "", chat = "", azione = "", dal = 0.0
-    var piano: Opera?, passo = 0, passi = 0, lavori: [Opera] = [], icone: [Icona] = [], sessioni: [Ses] = []
+    var piano: Opera?, passo = 0, passi = 0, lavori: [Opera] = [], icone: [Icona] = [], impegno: Icona?, sessioni: [Ses] = []
     var ore5: Int?, sett: Int?, contesto: Int?, ore5R: Double?, settR: Double?
     var eliminabili = 0.0, pulizia: [(n: String, b: Double)] = []
     var lavora: Bool { stato == "lavorando" }
@@ -31,6 +34,7 @@ struct Claude {
         if let p = o["piano"] as? [String: Any] { piano = op(-1, p); passo = Int(n(p, "passo") ?? 0); passi = Int(n(p, "passi") ?? 0) }
         lavori = (o["lavori"] as? [[String: Any]] ?? []).enumerated().map { op($0.offset, $0.element) }
         icone = (o["icone"] as? [[String: Any]] ?? []).enumerated().map { Icona(id: $0.offset, i: s($0.element, "i"), t: s($0.element, "t"), d: s($0.element, "d")) }
+        if let p = o["impegno"] as? [String: Any] { impegno = Icona(id: -1, i: s(p, "i"), t: s(p, "t")) } else { impegno = icone.first { Self.livelli.contains($0.i) } }
         sessioni = (o["sessioni"] as? [[String: Any]] ?? []).map { Ses(id: s($0, "id"), nome: s($0, "n"), stato: s($0, "s"), dett: s($0, "d"), ts: n($0, "ts") ?? 0) }
         ore5 = n(o, "ore5").map { Int($0) }; sett = n(o, "sett").map { Int($0) }; contesto = n(o, "contesto").map { Int($0) }; ore5R = n(o, "ore5R"); settR = n(o, "settR")
         eliminabili = n(o, "eliminabili") ?? 0; pulizia = (o["pulizia"] as? [[String: Any]] ?? []).map { (s($0, "n"), n($0, "b") ?? 0) }
@@ -155,7 +159,7 @@ extension Font { static func n(_ d: CGFloat, _ p: Font.Weight = .semibold) -> Fo
 @MainActor var iconePronte: [String: NSImage] = [:]
 @MainActor func icona(_ n: String) -> NSImage? { if let i = iconePronte[n] { return i }; let d = Bundle.main.resourcePath ?? "."
     let i = NSImage(contentsOfFile: d + "/ic/" + n + ".png") ?? NSImage(contentsOfFile: FileManager.default.currentDirectoryPath + "/ic/" + n + ".png"); iconePronte[n] = i; return i }
-struct Ic: View { let n: String; var h: CGFloat = 16; var body: some View { if let i = icona(n) { Image(nsImage: i).resizable().interpolation(.high).scaledToFit().frame(width: h * 1.18, height: h) } else { Sf(n: n == "giu" ? "arrow.down.to.line" : n == "su" ? "arrow.up.to.line" : "questionmark", d: h * 0.85, c: .white).frame(width: h * 1.18, height: h) } } }
+struct Ic: View { let n: String; var h: CGFloat = 16; var body: some View { if let i = icona(n) { Image(nsImage: i).resizable().interpolation(.high).scaledToFit().frame(width: h * 1.18, height: h) } else { Sf(n: n == "giu" ? "arrow.down.to.line" : n == "su" ? "arrow.up.to.line" : n.hasPrefix("gauge") ? n : "questionmark", d: h * 0.85, c: .white).frame(width: h * 1.18, height: h) } } }
 struct Sf: View { let n: String; var d: CGFloat = 13; var c = tenue; var body: some View { Image(systemName: n).font(.system(size: d, weight: .semibold)).foregroundStyle(c) } }
 struct Quadro<C: View>: View { var w: CGFloat = 364, h: CGFloat = 170; @ViewBuilder var c: C
     var body: some View { c.padding(16).frame(width: w, height: h, alignment: .topLeading).background(LinearGradient(colors: [Color(white: 0.17), Color(white: 0.115)], startPoint: .top, endPoint: .bottom)).clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white.opacity(0.13), lineWidth: 0.7)).foregroundStyle(.white) } }
@@ -203,13 +207,13 @@ struct Dash: View { let d = Dati.io; @ObservedObject var k0 = Dati.io.kClaude
         Tasto(i: "puzzlepiece.extension", t: "Crea skill", attivo: d.c.ci) { manda("skill") }.help("Apre una nuova chat: descrivi il lavoro da ripetere e Claude scrive la skill") } }
     var body: some View { Quadro(h: 558) { VStack(alignment: .leading, spacing: 13) {
         HStack(alignment: .center, spacing: 15) { Semaforo(stato: d.c.ci ? d.c.stato : "")
-            VStack(alignment: .leading, spacing: 5) { Text(titolo).font(.t(19, .bold)).lineLimit(1).minimumScaleFactor(0.8); Text(d.c.azione).font(.t(13, .medium)).lineLimit(2).fixedSize(horizontal: false, vertical: true); Spacer(minLength: 0); Text(d.c.chat).font(.t(12)).foregroundStyle(tenue).lineLimit(1); HStack(spacing: 5) { Text(tempoStato).foregroundStyle(tenue); let q = Self.resta(d.c); if !q.isEmpty { Text("·").foregroundStyle(tenue); Text(q).foregroundStyle(d.c.piano?.manca.isEmpty == true ? tenue : .white) } }.font(.n(12, .medium)).lineLimit(1) }.padding(.vertical, 2); Spacer(minLength: 0) }.frame(height: 104).contentShape(Rectangle()).onTapGesture(count: 2) { manda("apri=" + d.c.id) }
+            VStack(alignment: .leading, spacing: 3) { Text(titolo).font(.t(19, .bold)).lineLimit(1).minimumScaleFactor(0.8); Text(d.c.azione).font(.t(13, .medium)).lineLimit(2).fixedSize(horizontal: false, vertical: true); Spacer(minLength: 0); Text(d.c.chat).font(.t(12)).foregroundStyle(tenue).lineLimit(1); if let i = d.c.impegno { HStack(spacing: 6) { Ic(n: i.i, h: 13).padding(.leading, -2); Text(i.t).font(.n(12.5, .medium)).lineLimit(1) }.frame(height: 16) }; HStack(spacing: 5) { Text(tempoStato).foregroundStyle(tenue); let q = Self.resta(d.c); if !q.isEmpty { Text("·").foregroundStyle(tenue); Text(q).foregroundStyle(d.c.piano?.manca.isEmpty == true ? tenue : .white) } }.font(.n(12, .medium)).lineLimit(1) }.padding(.vertical, 2); Spacer(minLength: 0) }.frame(height: 118).contentShape(Rectangle()).onTapGesture(count: 2) { manda("apri=" + d.c.id) }
         Filo()
         VStack(alignment: .leading, spacing: 11) { if barre.isEmpty { Text(d.c.lavora ? "Nessuno step per questo lavoro" : "Nessun lavoro in corso").font(.t(12)).foregroundStyle(tenue) } else {
             let s = d.c.piano == nil ? [] : d.step
             ForEach(barre) { o in av(o); if o.id < 0, !s.isEmpty { ElencoStep(v: s, posti: barre.count > 1 ? 4 : 6).padding(.top, -4) } } } }.frame(height: 146, alignment: .top)
         Filo()
-        if d.c.icone.isEmpty { Text("Nessuno strumento in uso").font(.t(12)).foregroundStyle(tenue).frame(height: 98, alignment: .top) } else { Strumenti(v: d.c.icone) }
+        if d.c.strumenti.isEmpty { Text("Nessuno strumento in uso").font(.t(12)).foregroundStyle(tenue).frame(height: 86, alignment: .top) } else { Strumenti(v: d.c.strumenti, alto: 86) }
         Filo()
         HStack(spacing: 16) { Quanto(t: .ore5, v: d.c.ore5, s: d.c.ore5R.map { "fino alle " + oraMin.string(from: Date(timeIntervalSince1970: $0)) } ?? (d.c.ore5 == 100 ? "pieni" : "")); Quanto(t: .sett, v: d.c.sett, s: d.c.settR.map { "fino a " + giornoOra.string(from: Date(timeIntervalSince1970: $0)) } ?? ""); Quanto(t: .contesto, v: d.c.contesto, s: "prima del riassunto") }
         Spacer(minLength: 0); tasti } } }
