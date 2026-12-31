@@ -66,7 +66,7 @@ struct Fatto: Decodable { let id, titolo, esito: String; let inizio, fine: Doubl
 }
 struct Mac { var cpu = 0.0, gpu = 0.0, ram = 0.0, pressione = 1, scambio = 0.0, scambia = false, libero = 0.0, totale = 1.0, gCpu: Float = 0, gGpu: Float = 0, storia: [(c: Double, g: Double)] = [], giro = 0 }
 struct Traffico { var giu = 0.0, su = 0.0, g: [Double] = [], s: [Double] = [], giro = 0 }
-struct Batt { var pct = 0, attaccata = false, carica = false, piena = false, minuti = 0, cicli = 0, gradi = 0.0, watt = 0.0, dal = 0.0, chi = "", limitata = false }
+struct Batt { var pct = 0, attaccata = false, carica = false, piena = false, minuti = 0, cicli = 0, gradi = 0.0, watt = 0.0, dal = 0.0, chi = "", limitata = false, risparmio = false, limite: Int? = nil, salute: Salute? = Salute.ricordata() }
 
 func due(_ v: Double, _ d: Int = 1) -> String { String(format: "%.\(d)f", v).replacingOccurrences(of: ".", with: ",") }
 func gb(_ b: Double) -> String { b >= 1e10 ? "\(Int((b / 1e9).rounded())) GB" : b >= 1e9 ? due(b / 1e9) + " GB" : "\(Int((b / 1e6).rounded())) MB" }
@@ -131,8 +131,11 @@ final class Canale: ObservableObject { func via() { objectWillChange.send() } }
     static let curvaFile = NSHomeDirectory() + "/Library/Application Support/Riquadri/batteria.json"
     func apriCurva() { if let d = FileManager.default.contents(atPath: Self.curvaFile), let v = try? JSONDecoder().decode([[Double]].self, from: d) { curva = v.filter { $0.count == 2 }.map { ($0[0], $0[1]) } } }
     /// macOS avvisa da solo quando la batteria cambia: qui non c'è nessun controllo a tempo.
+    /// Il limite di ricarica lo tiene macOS: qui si legge soltanto, fuori dal filo principale.
+    func leggiLimite() { Limite.coda.async { let q = Limite.leggi(); DispatchQueue.main.async { MainActor.assumeIsolated { if Dati.io.b.limite != q { Dati.io.b.limite = q } } } } }
+    func cambiaLimite() { guard let q = b.limite else { return }; let n = q < 100 ? 100 : Limite.scelto; b.limite = n; Limite.coda.async { Limite.metti(n) }; leggiLimite() }
     func segnaBatteria() {
-        batteria(); let t = Date().timeIntervalSince1970
+        batteria(); leggiLimite(); Salute.aggiorna { s in MainActor.assumeIsolated { Dati.io.b.salute = s } }; let t = Date().timeIntervalSince1970
         guard b.pct > 0, curva.last.map({ $0.p != Double(b.pct) || t - $0.t > 1800 }) ?? true else { return }
         curva = (curva + [(t, Double(b.pct))]).filter { t - $0.t < 43200 }
         try? FileManager.default.createDirectory(atPath: (Self.curvaFile as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
@@ -144,7 +147,7 @@ final class Canale: ObservableObject { func via() { objectWillChange.send() } }
         func n(_ v: Any?) -> Double? { (v as? NSNumber)?.doubleValue }
         let d = p["BatteryData"] as? [String: Any] ?? [:], tele = p["PowerTelemetryData"] as? [String: Any] ?? [:]; var x = b
         x.pct = Int(n(p["CurrentCapacity"]) ?? 0); let att = p["ExternalConnected"] as? Bool ?? false; if att != x.attaccata || x.dal == 0 { x.dal = Date().timeIntervalSince1970 }; x.attaccata = att
-        x.carica = p["IsCharging"] as? Bool ?? false; x.piena = p["FullyCharged"] as? Bool ?? false; x.cicli = Int(n(p["CycleCount"]) ?? 0)
+        x.carica = p["IsCharging"] as? Bool ?? false; x.piena = p["FullyCharged"] as? Bool ?? false; x.risparmio = ProcessInfo.processInfo.isLowPowerModeEnabled; x.cicli = Int(n(p["CycleCount"]) ?? 0)
         x.limitata = ((p["ChargerData"] as? [String: Any])?["NotChargingReason"] as? NSNumber).map { $0.uint64Value & 0x1000000 != 0 } ?? false
         for nome in ["AppleSmartBatteryPack", "AppleSmartBattery"] { let q = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching(nome)); guard q != 0 else { continue }; defer { IOObjectRelease(q) }
             func l(_ k: String) -> Any? { IORegistryEntryCreateCFProperty(q, k as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() }
@@ -312,17 +315,25 @@ struct Risorse: View { let d = Dati.io; @ObservedObject var k0 = Dati.io.kMac
         r("r-ssd", "SSD", 1 - l, gb(m.libero), "liberi", l < 0.05 ? rosso : l < 0.1 ? aranc : .white, tenue) } }
     static func r(_ i: String, _ t: String, _ v: Double, _ a: String, _ b: String, _ c: Color, _ cb: Color) -> some View { HStack(spacing: 10) { Ic(n: i, h: 16); Text(t).font(.t(12, .medium)).frame(width: 52, alignment: .leading); Barra(v: v, c: c, h: 6); Text(a).font(.n(13.5)).frame(width: 48, alignment: .trailing); Text(b).font(.n(12, .medium)).foregroundStyle(cb).frame(width: 30, alignment: .leading) }.frame(height: 20) } }
 
+/// Accende e spegne il limite di ricarica di macOS. Acceso o spento occupa lo stesso spazio; dove il limite non c'è, non compare.
+struct TastoLimite: View { let d = Dati.io; @ObservedObject var k0 = Dati.io.kBatt; var h: CGFloat = 26, corto = false
+    var body: some View { if let q = d.b.limite { let si = q < 100, n = si ? q : Limite.scelto; Button { d.cambiaLimite() } label: { HStack(spacing: 6) { Sf(n: "arrow.up.to.line", d: 10.5, c: .white); Text((corto ? "Limite " : "Limite di ricarica ") + "\(n)%").font(.n(12.5, .medium)).lineLimit(1).fixedSize(); Spacer(minLength: 4)
+        Capsule().fill(si ? verde : .white.opacity(0.22)).frame(width: 25, height: 14).overlay(alignment: si ? .trailing : .leading) { Capsule().fill(.white).frame(width: 13, height: 10).padding(2) }.animation(.easeOut(duration: 0.18), value: si) }.padding(.horizontal, corto ? 8 : 10).frame(maxWidth: .infinity).frame(height: h).contentShape(Rectangle()) }.buttonStyle(Premi())
+        .help(si ? "La ricarica si ferma \(n == 80 ? "all'" : "al ")\(n)%. Clicca per caricare fino al 100%." : "Clicca per fermare la ricarica all'80%.") } } }
+
 struct Batteria: View { let d = Dati.io; @ObservedObject var k0 = Dati.io.kBatt; var media = false
     var titolo: String { let b = d.b; return b.attaccata ? b.piena || b.pct >= 100 ? "Carica completa" : b.carica ? (b.minuti > 0 ? tempo(Double(b.minuti) * 60) : "In carica") : b.limitata ? "Ferma " + ([8, 11].contains(b.pct) || b.pct / 10 == 8 ? "all'" : "al ") + "\(b.pct)%" : "Non si carica" : b.minuti > 0 ? tempo(Double(b.minuti) * 60) : "A batteria" }
     var sotto: String { let b = d.b; return b.attaccata ? b.carica && b.minuti > 0 ? "alla carica completa" : "con l'alimentatore" : b.minuti > 0 ? "rimaste" : "calcolo l'autonomia" }
-    var colore: Color { d.b.attaccata ? .white : d.b.pct <= 10 ? rosso : d.b.pct <= 20 ? aranc : .white }
+    /// Col risparmio energetico è gialla, come l'icona della batteria di macOS: vale anche in carica e quando è quasi scarica.
+    var colore: Color { d.b.risparmio ? giallo : d.b.attaccata ? .white : d.b.pct <= 10 ? rosso : d.b.pct <= 20 ? aranc : .white }
+    var saluteColore: Color { d.b.salute?.normale == false ? aranc : tenue }
     var coda: String { "\(d.b.cicli) cicli · \(Int(d.b.gradi.rounded()))°" }
-    var body: some View { if media { Quadro { HStack(spacing: 18) { VStack(alignment: .leading, spacing: 4) { Text("\(d.b.pct)%").font(.n(36, .bold)).foregroundStyle(colore); Text(titolo).font(.t(13, .semibold)).lineLimit(2); Text(sotto).font(.t(11)).foregroundStyle(tenue).lineLimit(2); Spacer(minLength: 0); Text(coda).font(.n(12)).foregroundStyle(tenue) }.frame(width: 96, alignment: .leading)
-        VStack(alignment: .leading, spacing: 6) { curva; HStack(spacing: 6) { Sf(n: "bolt.fill", d: 11, c: tenue); Text(d.b.chi.isEmpty ? "Consumo del Mac" : d.b.chi + " consuma di più").font(.t(11.5)).lineLimit(1); Spacer(minLength: 0); Text("\(Int(d.b.watt.rounded())) W").font(.n(13)) } } } } }
+    var body: some View { if media { Quadro { HStack(spacing: 18) { VStack(alignment: .leading, spacing: 4) { Text("\(d.b.pct)%").font(.n(36, .bold)).foregroundStyle(colore); Text(titolo).font(.t(13, .semibold)).lineLimit(2); Text(sotto).font(.t(11)).foregroundStyle(tenue).lineLimit(2); Spacer(minLength: 0); if let s = d.b.salute { HStack(spacing: 4) { Sf(n: "heart.fill", d: 9.5, c: saluteColore); Text("Salute \(s.pct)%").font(.n(12)).foregroundStyle(saluteColore) }.frame(height: 14) }; Text(coda).font(.n(12)).foregroundStyle(tenue).frame(height: 14) }.frame(width: 96, alignment: .leading)
+        VStack(alignment: .leading, spacing: 6) { curva; HStack(spacing: 6) { Sf(n: "bolt.fill", d: 11, c: tenue); Text(d.b.chi.isEmpty ? "Consumo del Mac" : d.b.chi + " consuma di più").font(.t(11.5)).lineLimit(1); Spacer(minLength: 0); Text("\(Int(d.b.watt.rounded())) W").font(.n(13)) }.frame(height: 16); TastoLimite() } } } }
         else { Quadro(w: 170) { VStack(alignment: .leading, spacing: 5) { HStack(alignment: .firstTextBaseline, spacing: 6) { Text("\(d.b.pct)%").font(.n(36, .bold)); Spacer(); if d.b.attaccata { Sf(n: "powerplug.fill", d: 14, c: .white) } }
             HStack(spacing: 2) { RoundedRectangle(cornerRadius: 6).strokeBorder(.white.opacity(0.35), lineWidth: 1.4).overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 3.5).fill(colore).frame(width: max(4, 126 * CGFloat(d.b.pct) / 100)).padding(3.5) }; Capsule().fill(.white.opacity(0.35)).frame(width: 3, height: 9) }.frame(height: 24)
-            Spacer(minLength: 0); Text(titolo).font(.t(12, .semibold)).lineLimit(1); Text(sotto).font(.t(11)).foregroundStyle(tenue).lineLimit(1); Text(coda).font(.n(12)).foregroundStyle(tenue) } } } }
-    var curva: some View { let v = d.curva + [(t: d.ora, p: Double(d.b.pct))], a = v.first!.t, z = max(a + 60, v.last!.t); return VStack(alignment: .leading, spacing: 3) { Linea(v: v.map { $0.p / 100 }, c: colore, x: v.map { ($0.t - a) / (z - a) }); if z - a > 3600 { Text("ultime \(Int(((z - a) / 3600).rounded())) ore").font(.t(10)).foregroundStyle(tenue) } } } }
+            Spacer(minLength: 0); HStack(spacing: 3) { Text(titolo).font(.t(12, .semibold)).lineLimit(1).minimumScaleFactor(0.85); Spacer(minLength: 2); if let s = d.b.salute { Sf(n: "heart.fill", d: 9.5, c: saluteColore); Text("\(s.pct)%").font(.n(12)).foregroundStyle(saluteColore).fixedSize() } }; Text(sotto).font(.t(11)).foregroundStyle(tenue).lineLimit(1); if d.b.limite == nil { Text(coda).font(.n(12)).foregroundStyle(tenue) } else { TastoLimite(h: 22, corto: true).padding(.top, 1) } } } } }
+    var curva: some View { let v = d.curva + [(t: d.ora, p: Double(d.b.pct))], a = v.first!.t, z = max(a + 60, v.last!.t); return VStack(alignment: .leading, spacing: 3) { Linea(v: v.map { $0.p / 100 }, c: colore, x: v.map { ($0.t - a) / (z - a) }); if z - a > 3600 { Text(Int(((z - a) / 3600).rounded()) == 1 ? "ultima ora" : "ultime \(Int(((z - a) / 3600).rounded())) ore").font(.t(10)).foregroundStyle(tenue) } } } }
 
 // MARK: - App
 
@@ -367,6 +378,8 @@ final class Ospite: NSHostingView<AnyView> { override func acceptsFirstMouse(for
     func applicationDidFinishLaunching(_ n: Notification) {
         Dati.io.apriCurva(); Dati.io.segnaBatteria()
         if let s = IOPSNotificationCreateRunLoopSource({ _ in MainActor.assumeIsolated { Dati.io.segnaBatteria() } }, nil)?.takeRetainedValue() { CFRunLoopAddSource(CFRunLoopGetMain(), s, .defaultMode) }
+        DistributedNotificationCenter.default().addObserver(forName: Limite.cambiato, object: nil, queue: .main) { _ in MainActor.assumeIsolated { Dati.io.leggiLimite() } }
+        NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { _ in MainActor.assumeIsolated { Dati.io.segnaBatteria() } }
         Iphone.io.osserva(); allinea()
         let nc = NSWorkspace.shared.notificationCenter
         for (k, s) in [(NSWorkspace.screensDidSleepNotification, true), (NSWorkspace.screensDidWakeNotification, false)] { nc.addObserver(forName: k, object: nil, queue: .main) { _ in MainActor.assumeIsolated { App.io.spento = s; App.io.regola() } } }
@@ -474,13 +487,15 @@ final class Ospite: NSHostingView<AnyView> { override func acceptsFirstMouse(for
 @MainActor enum Foto {
     static func fai(_ dove: String, _ dati: String?) {
         Moto.foto = true; let d = Dati.io; d.apriCurva(); if let dati, let x = FileManager.default.contents(atPath: dati), let c = Claude(x) { d.c = c } else { d.claude() }
-        d.storico(); d.risorse(); d.leggiRete(); d.batteria(); d.consumatori.segna()
+        d.storico(); d.risorse(); d.leggiRete(); d.batteria(); d.b.limite = Limite.leggi(); Salute.aggiorna { s in MainActor.assumeIsolated { Dati.io.b.salute = s } }; RunLoop.main.run(until: Date().addingTimeInterval(1.5)); d.consumatori.segna()
         for _ in 0..<14 { usleep(500_000); d.risorse(); d.leggiRete() }; d.batteria(); if let v = d.consumatori.prima() { d.b.chi = v.nome }; d.ora = Date().timeIntervalSince1970
         func s<V: View>(_ n: String, _ v: V) { let r = ImageRenderer(content: v.padding(28).background(LinearGradient(colors: [Color(red: 0.13, green: 0.17, blue: 0.27), Color(red: 0.27, green: 0.2, blue: 0.33), Color(red: 0.42, green: 0.27, blue: 0.3)], startPoint: .topLeading, endPoint: .bottomTrailing)).environment(\.colorScheme, .dark)); r.scale = 2
             if let g = r.cgImage { try? NSBitmapImageRep(cgImage: g).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: dove + "/" + n + ".png")) } }
         s("riquadri-1", HStack(alignment: .top, spacing: 20) { Dash(); VStack(alignment: .leading, spacing: 20) { Risorse(); Rete() }; VStack(alignment: .leading, spacing: 20) { DashMedia(); HStack(spacing: 20) { DashPiccola(); Batteria() } } })
         s("riquadri-2", HStack(alignment: .top, spacing: 20) { Sessioni(); Storico(); VStack(spacing: 20) { Pulizia(); Batteria(media: true) } })
         for (n, v) in [("misure-1", [Tipo.sessioni, .pulizia, .storico]), ("misure-2", [.risorse, .rete, .batteria])] { s(n, HStack(alignment: .top, spacing: 48) { ForEach(v, id: \.self) { t in HStack(alignment: .top, spacing: 24) { t.vista(.grande); VStack(alignment: .leading, spacing: 24) { t.vista(.media); t.vista(.piccola) } } } }) }
+        do { let t = d.b; func r(_ q: Int?, _ risp: Bool) -> some View { d.b.limite = q; d.b.risparmio = risp; if CommandLine.arguments.contains("piena") { d.b.pct = 100; d.b.attaccata = true; d.b.piena = true; d.b.salute = Salute(pct: 100, normale: false) }; let i = [Taglia.grande, .media, .piccola].map { g in let r = ImageRenderer(content: Tipo.batteria.vista(g).environment(\.colorScheme, .dark)); r.scale = 2; return NSImage(cgImage: r.cgImage!, size: NSSize(width: r.cgImage!.width / 2, height: r.cgImage!.height / 2)) }; return HStack(alignment: .top, spacing: 20) { Image(nsImage: i[0]); VStack(alignment: .leading, spacing: 24) { Image(nsImage: i[1]); Image(nsImage: i[2]) } } }
+            let a = r(80, false), b = r(100, false); s("limite", HStack(alignment: .top, spacing: 56) { a; b }); d.b = t }
         do { let nomi = ["Leggere il copione", "Sincronizzare le camere", "Montare la prima bozza", "Correggere i livelli dell'audio della seconda camera", "Mettere i titoli", "Esportare", "Controllare l'export", "Preparare i capitoli", "Caricare sul Drive"], t0 = Date().timeIntervalSince1970, tieni = d.c
             func finti(_ n: Int, _ k: Int) { d.stepLetti = (0..<n).map { StepLetto(t: nomi[$0 % nomi.count], stato: $0 < k ? "completed" : $0 == k ? "in_progress" : "pending", dal: $0 < k ? t0 - 4000 : $0 == k ? t0 - 60 : nil, fatto: $0 < k ? t0 - 3900 : nil) }; d.c.piano = Opera(id: -1, t: nomi[k % nomi.count], f: (Double(k) + 0.46) / Double(n)); d.c.passo = k + 1; d.c.passi = n; d.c.azione = nomi[k % nomi.count] }
             for (n, k, lav) in [(3, 1, false), (6, 3, false), (14, 8, false), (5, 2, true), (30, 17, true)] { finti(n, k); d.c.lavori = lav ? tieni.lavori : []; s("step-\(n)", HStack(alignment: .top, spacing: 24) { Dash(); DashMedia() }) }

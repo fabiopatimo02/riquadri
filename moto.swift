@@ -70,7 +70,7 @@ struct LuceViva: NSViewRepresentable { let accesa: Bool, c: NSColor, spenta: NSC
 
 /// Il grafico: a ogni lettura scivola di un passo verso sinistra e si riferma.
 struct LineaViva: NSViewRepresentable { let v: [Double], x: [Double]?, c: NSColor, giro: Int
-    final class V: Tela { let area = CAGradientLayer(), maschera = CAShapeLayer(), riga = CAShapeLayer(), scorri = CALayer(); var v: [Double] = [], x: [Double]?, giro = -1
+    final class V: Tela { let area = CAGradientLayer(), maschera = CAShapeLayer(), riga = CAShapeLayer(), scorri = CALayer(); var v: [Double] = [], x: [Double]?, giro = -1, c: NSColor?
         override init(frame f: NSRect) { super.init(frame: f); layer?.masksToBounds = true; area.mask = maschera; area.startPoint = CGPoint(x: 0.5, y: 0); area.endPoint = CGPoint(x: 0.5, y: 1); riga.fillColor = nil; riga.lineWidth = 1.7; riga.lineCap = .round; riga.lineJoin = .round; scorri.addSublayer(area); scorri.addSublayer(riga); layer?.addSublayer(scorri) }
         required init?(coder: NSCoder) { nil }
         override func layout() { super.layout(); metti(false) }
@@ -80,7 +80,7 @@ struct LineaViva: NSViewRepresentable { let v: [Double], x: [Double]?, c: NSColo
             Moto.subito { for l in [scorri, area, maschera, riga] { l.frame = b }; riga.path = r; maschera.path = a }
             if anima { Moto.anima(scorri, "sublayerTransform.translation.x", da: b.width / 59, a: 0, 0.6) } } }
     func makeNSView(context: Context) -> V { V() }
-    func updateNSView(_ n: V, context: Context) { guard n.v != v || n.x != x || n.giro != giro else { return }; let primo = n.giro < 0, nuovo = n.giro != giro; n.v = v; n.x = x; n.giro = giro
+    func updateNSView(_ n: V, context: Context) { guard n.v != v || n.x != x || n.giro != giro || n.c != c else { return }; let primo = n.giro < 0, nuovo = n.giro != giro; n.c = c; n.v = v; n.x = x; n.giro = giro
         Moto.subito { n.riga.strokeColor = c.cgColor; n.area.colors = [c.withAlphaComponent(0.3).cgColor, c.withAlphaComponent(0.02).cgColor] }; n.metti(!primo && nuovo && x == nil) }
 }
 

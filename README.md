@@ -6,7 +6,7 @@
 
 **Widget dal vivo sulla scrivania del Mac: Claude, risorse, Internet e batteria, sempre aggiornati e quasi a consumo zero.**
 
-![Versione](https://img.shields.io/badge/versione-1.1-0D8C9E)
+![Versione](https://img.shields.io/badge/versione-1.1.1-0D8C9E)
 ![macOS](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white)
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI-F05138?logo=swift&logoColor=white)
 ![Dipendenze](https://img.shields.io/badge/dipendenze-nessuna-2ea44f)
@@ -30,7 +30,7 @@
 | 🕘 **Storico** | Le operazioni degli ultimi 7 giorni. Apre la finestra dello storico, con filtri e dettagli | Semaforo Claude |
 | 🧠 **Risorse del Mac** | CPU, GPU, RAM, scambio, SSD e temperature | [Risorse Mac](https://github.com/fabiopatimo02/risorse-mac) |
 | 📶 **Internet** | Download, upload e grafico. Con l'hotspot: tacche, 4G/5G, operatore, giga usati, batteria dell'iPhone, roaming | [Velocità Rete](https://github.com/fabiopatimo02/velocita-rete) |
-| 🔋 **Batteria** | Carica, autonomia, cicli, temperatura e chi consuma di più | [Tempo Batteria](https://github.com/fabiopatimo02/tempo-batteria) |
+| 🔋 **Batteria** | Carica, autonomia, salute, cicli, temperatura e chi consuma di più. Tasto per fermare la ricarica all'80%. Gialla col risparmio energetico | [Tempo Batteria](https://github.com/fabiopatimo02/tempo-batteria) |
 
 > [!IMPORTANT]
 > Dashboard, Sessioni e Pulizia hanno bisogno di **Semaforo Claude 4.3** (per più sessioni e lo stop, 4.4) o più recente, che prepara i dati per i riquadri. Con una versione precedente restano vuoti. Se hai già la 4.3 ma il riquadro Storico non apre la sua finestra, riscaricala: è stata aggiunta poco dopo.
@@ -44,6 +44,10 @@
 **Tre misure per ogni riquadro:** Piccola, Media e Grande.
 
 <img src="immagini/misure.png" alt="Ogni riquadro in tre misure" width="100%">
+
+**Batteria:** il tasto accende e spegne il limite di ricarica all'80%. Col risparmio energetico diventa gialla.
+
+<img src="immagini/batteria.png" alt="Il riquadro Batteria col limite di ricarica e col risparmio energetico" width="100%">
 
 **Internet con l'hotspot dell'iPhone:** collegato, in roaming, senza campo, senza connessione.
 
@@ -73,6 +77,7 @@ cd riquadri
 - **Spostarli:** trascinali dove vuoi. La posizione resta.
 - **Tasto destro su un riquadro:** scegli quali vedere e la misura (Piccola, Media o Grande), blocca la posizione, rimettili in ordine, falli aprire all'accensione del Mac.
 - **Colori:** il bianco vuol dire tutto a posto. Arancione e rosso compaiono quando c'è qualcosa da guardare. Crediti, contesto, download e upload hanno i colori dei loro strumenti.
+- **Limite di ricarica:** il tasto nel riquadro Batteria accende e spegne quello di Impostazioni > Batteria. Lo gestisce macOS, quindi vale anche a Mac in stop. Se il tuo Mac non lo permette, il tasto non compare.
 
 > [!TIP]
 > Se usi **ho.**, che passa dalla rete Vodafone: `defaults write com.riquadri.app ho -bool true`
@@ -95,10 +100,11 @@ Non sono widget di Apple: quelli si aggiornano quando decide macOS. Sono finestr
 | [`passi.swift`](passi.swift) | Gli step nella dashboard |
 | [`moto.swift`](moto.swift) | Barre, luci e grafici animati |
 | [`rete.swift`](rete.swift) | Il riquadro Internet e l'hotspot dell'iPhone |
+| [`limite.swift`](limite.swift), [`salute.swift`](salute.swift) | Limite di ricarica e salute della batteria |
 | [`letture.swift`](letture.swift), [`smc.c`](smc.c) | Contatori del Mac e temperature |
 
 > [!NOTE]
-> Le velocità arrivano dai contatori del Mac, senza generare traffico. Solo con l'hotspot, per trovare l'operatore, fa tre piccole domande DNS a OpenDNS e Team Cymru: ricevono l'indirizzo Internet della connessione. I dati dell'iPhone arrivano da una parte di macOS non documentata, che può cambiare con gli aggiornamenti.
+> Le velocità arrivano dai contatori del Mac, senza generare traffico. Solo con l'hotspot, per trovare l'operatore, fa tre piccole domande DNS a OpenDNS e Team Cymru: ricevono l'indirizzo Internet della connessione. I dati dell'iPhone e il limite di ricarica passano da una parte di macOS non documentata, che può cambiare con gli aggiornamenti.
 
 ---
 
@@ -106,6 +112,7 @@ Non sono widget di Apple: quelli si aggiornano quando decide macOS. Sono finestr
 
 | Versione | Data | Cosa è arrivato |
 |---|---|---|
+| **1.1.1** | 31/12/2026 | Riquadro Batteria: **gialla col risparmio energetico**, **tasto per il limite di ricarica all'80%** e **salute della batteria** |
 | **1.1** | 30/12/2026 | **Più sessioni attive**: nella dashboard grande prendono il posto degli step, nella media si alternano. **Ora di fine** accanto a quanto manca. Tasto **Rispondi** quando Claude aspetta te. **Luna** quando il Mac andrà in stop a fine sessione. Con tanti step, "e altri 3 in corso…". Serve il **Semaforo 4.4** |
 | **1.0.5** | 30/12/2026 | Sotto "Sto lavorando" c'è il **titolo della sessione** al posto dell'azione, che si legge già nella barra di avanzamento. Icone di stato più piccole, centrate e tutte con le stesse proporzioni |
 | **1.0.4** | 30/12/2026 | A lavoro finito sotto "Ho finito, tocca a te" c'è il **titolo della sessione** (prima la frase era scritta due volte). Quando l'hai vista il semaforo si spegne e diventa **Inattivo**. Le scritte stanno dentro l'altezza del semaforo |

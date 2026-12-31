@@ -5,7 +5,7 @@ QUI="$(cd "$(dirname "$0")" && pwd)"; DEST="${DEST:-$HOME/Applications}"; APP="$
 [ -z "$SOLO_COMPILA" ] && pkill -x Riquadri || true
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 T=$(mktemp -d); clang -O2 -Wno-multichar -Wno-four-char-constants -c "$QUI/smc.c" -o "$T/smc.o"
-swiftc -O -wmo -suppress-warnings -parse-as-library -Xlinker -dead_strip "$QUI/main.swift" "$QUI/misure.swift" "$QUI/passi.swift" "$QUI/moto.swift" "$QUI/rete.swift" "$QUI/letture.swift" "$T/smc.o" -import-objc-header "$QUI/smc.h" -framework IOKit -o "$APP/Contents/MacOS/Riquadri"
+swiftc -O -wmo -suppress-warnings -parse-as-library -Xlinker -dead_strip "$QUI/main.swift" "$QUI/misure.swift" "$QUI/passi.swift" "$QUI/moto.swift" "$QUI/rete.swift" "$QUI/letture.swift" "$QUI/limite.swift" "$QUI/salute.swift" "$T/smc.o" -import-objc-header "$QUI/smc.h" -framework IOKit -o "$APP/Contents/MacOS/Riquadri"
 strip -x "$APP/Contents/MacOS/Riquadri"
 cp -R "$QUI/ic" "$APP/Contents/Resources/"
 cat > "$APP/Contents/Info.plist" <<'P'
@@ -16,7 +16,7 @@ cat > "$APP/Contents/Info.plist" <<'P'
 <key>CFBundleName</key><string>Riquadri</string>
 <key>CFBundleExecutable</key><string>Riquadri</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.1</string>
+<key>CFBundleShortVersionString</key><string>1.1.1</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
