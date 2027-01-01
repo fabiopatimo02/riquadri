@@ -36,5 +36,5 @@ enum Limite {
     /// "all'80%", "al 90%".
     static func al(_ q: Int) -> String { ([1, 8, 11].contains(q) || (80...89).contains(q) ? "all'" : "al ") + "\(q)%" }
     /// A passi di 5 minuti: il consumo cambia di continuo e il numero non deve ballare.
-    static func circa(_ m: Int) -> String { let x = m < 10 ? m : Int((Double(m) / 5).rounded()) * 5; return x < 60 ? "circa \(x) min" : "circa \(x / 60)h" + (x % 60 > 0 ? " \(x % 60)m" : "") }
+    static func circa(_ m: Int) -> String { let x = m < 10 ? m : Int((Double(m) / 5).rounded()) * 5; return x < 60 ? "circa \(x) min" : "circa \(x / 60):" + (x % 60 < 10 ? "0" : "") + "\(x % 60)" }
 }
