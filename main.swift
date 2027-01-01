@@ -66,7 +66,7 @@ struct Fatto: Decodable { let id, titolo, esito: String; let inizio, fine: Doubl
 }
 struct Mac { var cpu = 0.0, gpu = 0.0, ram = 0.0, pressione = 1, scambio = 0.0, scambia = false, libero = 0.0, totale = 1.0, gCpu: Float = 0, gGpu: Float = 0, storia: [(c: Double, g: Double)] = [], giro = 0 }
 struct Traffico { var giu = 0.0, su = 0.0, g: [Double] = [], s: [Double] = [], giro = 0 }
-struct Batt { var pct = 0, attaccata = false, carica = false, piena = false, minuti = 0, cicli = 0, gradi = 0.0, watt = 0.0, dal = 0.0, chi = "", limitata = false, risparmio = false, limite: Int? = nil, salute: Salute? = Salute.ricordata() }
+struct Batt { var pct = 0, attaccata = false, carica = false, piena = false, minuti = 0, cicli = 0, gradi = 0.0, watt = 0.0, dal = 0.0, chi = "", limitata = false, risparmio = false, scende: Int? = nil, limite: Int? = nil, salute: Salute? = Salute.ricordata() }
 
 func due(_ v: Double, _ d: Int = 1) -> String { String(format: "%.\(d)f", v).replacingOccurrences(of: ".", with: ",") }
 func gb(_ b: Double) -> String { b >= 1e10 ? "\(Int((b / 1e9).rounded())) GB" : b >= 1e9 ? due(b / 1e9) + " GB" : "\(Int((b / 1e6).rounded())) MB" }
@@ -156,6 +156,7 @@ final class Canale: ObservableObject { func via() { objectWillChange.send() } }
         var mW = n(tele["SystemLoad"]) ?? 0; if let f = campioni.first, let l = campioni.last, l.c > f.c { mW = (l.a - f.a) / (l.c - f.c) }; x.watt = mW / 1000
         let e = (n(d["RemainingCapacity"]) ?? n(d["AppleRawCurrentCapacity"]) ?? n(p["AppleRawCurrentCapacity"]) ?? 0) * (n(p["Voltage"]) ?? 0) / 1000
         if att { let v = n(p["AvgTimeToFull"]) ?? 0; x.minuti = v > 0 && v < 65535 ? Int(v) : 0 } else { x.minuti = mW > 300 && e > 0 ? min(5999, Int(e / mW * 60)) : 0 }
+        x.scende = Limite.discesa(pct: x.pct, limite: x.limite, attaccato: att, inCarica: x.carica, corrente: (p["Amperage"] as? NSNumber).map { Double(Int64(bitPattern: $0.uint64Value)) } ?? 0, capacita: n(d["FullChargeCapacity"]) ?? n(d["AppleRawMaxCapacity"]) ?? n(p["AppleRawMaxCapacity"]) ?? 0)
         b = x
     }
     func chiConsuma() { let t = ProcessInfo.processInfo.systemUptime; guard t - chiAlle > 60 || (b.chi.isEmpty && t - chiAlle > 5) else { return }; chiAlle = t
@@ -319,11 +320,11 @@ struct Risorse: View { let d = Dati.io; @ObservedObject var k0 = Dati.io.kMac
 struct TastoLimite: View { let d = Dati.io; @ObservedObject var k0 = Dati.io.kBatt; var h: CGFloat = 26, corto = false
     var body: some View { if let q = d.b.limite { let si = q < 100, n = si ? q : Limite.scelto; Button { d.cambiaLimite() } label: { HStack(spacing: 6) { Sf(n: "arrow.up.to.line", d: 10.5, c: .white); Text((corto ? "Limite " : "Limite di ricarica ") + "\(n)%").font(.n(12.5, .medium)).lineLimit(1).fixedSize(); Spacer(minLength: 4)
         Capsule().fill(si ? verde : .white.opacity(0.22)).frame(width: 25, height: 14).overlay(alignment: si ? .trailing : .leading) { Capsule().fill(.white).frame(width: 13, height: 10).padding(2) }.animation(.easeOut(duration: 0.18), value: si) }.padding(.horizontal, corto ? 8 : 10).frame(maxWidth: .infinity).frame(height: h).contentShape(Rectangle()) }.buttonStyle(Premi())
-        .help(si ? "La ricarica si ferma \(n == 80 ? "all'" : "al ")\(n)%. Clicca per caricare fino al 100%." : "Clicca per fermare la ricarica all'80%.") } } }
+        .help(si ? "La batteria resta \(Limite.al(n)): se è sopra, scende anche col caricatore attaccato. Clicca per caricare fino al 100%." : "Clicca per tenere la batteria all'80%: se è sopra, scende anche col caricatore attaccato.") } } }
 
 struct Batteria: View { let d = Dati.io; @ObservedObject var k0 = Dati.io.kBatt; var media = false
-    var titolo: String { let b = d.b; return b.attaccata ? b.piena || b.pct >= 100 ? "Carica completa" : b.carica ? (b.minuti > 0 ? tempo(Double(b.minuti) * 60) : "In carica") : b.limitata ? "Ferma " + ([8, 11].contains(b.pct) || b.pct / 10 == 8 ? "all'" : "al ") + "\(b.pct)%" : "Non si carica" : b.minuti > 0 ? tempo(Double(b.minuti) * 60) : "A batteria" }
-    var sotto: String { let b = d.b; return b.attaccata ? b.carica && b.minuti > 0 ? "alla carica completa" : "con l'alimentatore" : b.minuti > 0 ? "rimaste" : "calcolo l'autonomia" }
+    var titolo: String { let b = d.b; return b.scende != nil ? "Scende " + Limite.al(b.limite ?? 80) : b.attaccata ? b.piena || b.pct >= 100 ? "Carica completa" : b.carica ? (b.minuti > 0 ? tempo(Double(b.minuti) * 60) : "In carica") : b.limitata ? "Ferma " + Limite.al(b.pct) : "Non si carica" : b.minuti > 0 ? tempo(Double(b.minuti) * 60) : "A batteria" }
+    var sotto: String { let b = d.b; return b.scende.map { $0 > 0 ? "tra " + Limite.circa($0) : "poi resta lì" } ?? (b.attaccata ? b.carica && b.minuti > 0 ? "alla carica completa" : "con l'alimentatore" : b.minuti > 0 ? "rimaste" : "calcolo l'autonomia") }
     /// Col risparmio energetico è gialla, come l'icona della batteria di macOS: vale anche in carica e quando è quasi scarica.
     var colore: Color { d.b.risparmio ? giallo : d.b.attaccata ? .white : d.b.pct <= 10 ? rosso : d.b.pct <= 20 ? aranc : .white }
     var saluteColore: Color { d.b.salute?.normale == false ? aranc : tenue }

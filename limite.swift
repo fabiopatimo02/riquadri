@@ -27,4 +27,14 @@ enum Limite {
         let s = NSSelectorFromString("setMCLLimit:error:"); let ok = unsafeBitCast(c.method(for: s), to: F.self)(c, s, UInt8(q), &e) && e == nil
         DistributedNotificationCenter.default().postNotificationName(cambiato, object: nil, userInfo: nil, deliverImmediately: true); return ok
     }
+    /// Sopra il limite macOS fa scendere la batteria anche col caricatore attaccato, e poi la tiene lì. Minuti che mancano (0 = pochi dati), nil se non sta scendendo per questo.
+    static func discesa(pct: Int, limite: Int?, attaccato: Bool, inCarica: Bool, corrente: Double, capacita: Double) -> Int? {
+        guard attaccato, !inCarica, let q = limite, q < 100, pct > q, corrente < -50 else { return nil }
+        let m = Double(pct - q) / 100 * capacita / -corrente * 60
+        return capacita > 0 && m < 24 * 60 ? max(1, Int(m.rounded())) : 0
+    }
+    /// "all'80%", "al 90%".
+    static func al(_ q: Int) -> String { ([1, 8, 11].contains(q) || (80...89).contains(q) ? "all'" : "al ") + "\(q)%" }
+    /// A passi di 5 minuti: il consumo cambia di continuo e il numero non deve ballare.
+    static func circa(_ m: Int) -> String { let x = m < 10 ? m : Int((Double(m) / 5).rounded()) * 5; return x < 60 ? "circa \(x) min" : "circa \(x / 60)h" + (x % 60 > 0 ? " \(x % 60)m" : "") }
 }
