@@ -12,7 +12,7 @@ let tenue = Color.white.opacity(0.58)
 
 // MARK: - Dati
 
-struct Opera: Identifiable { var controllo = false; var id: Int, t = "", nota = "", dett = "", manca = "", f: Double? }
+struct Opera: Identifiable { var controllo = false, scarica = false; var id: Int, t = "", nota = "", dett = "", manca = "", f: Double? }
 struct Icona: Identifiable { var id: Int, i = "", t = "", d = "" }
 struct Ses: Identifiable { var id = "", nome = "", stato = "", dett = "", ts = 0.0, f: Double?, manca = "", dal = 0.0, passo = 0, passi = 0 }
 struct Claude {
@@ -48,7 +48,7 @@ struct Claude {
         guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
         func s(_ v: [String: Any], _ k: String) -> String { v[k] as? String ?? "" }
         func n(_ v: [String: Any], _ k: String) -> Double? { (v[k] as? NSNumber)?.doubleValue }
-        func op(_ i: Int, _ v: [String: Any]) -> Opera { Opera(controllo: v["c"] as? Bool ?? false, id: i, t: s(v, "t"), nota: s(v, "n"), dett: s(v, "d"), manca: s(v, "m"), f: n(v, "f")) }
+        func op(_ i: Int, _ v: [String: Any]) -> Opera { Opera(controllo: v["c"] as? Bool ?? false, scarica: v["s"] as? Bool ?? false, id: i, t: s(v, "t"), nota: s(v, "n"), dett: s(v, "d"), manca: s(v, "m"), f: n(v, "f")) }
         ci = true; stato = s(o, "stato"); frase = s(o, "frase"); id = s(o, "id"); chat = s(o, "chat"); azione = s(o, "azione"); dal = n(o, "dal") ?? 0
         if let p = o["piano"] as? [String: Any] { piano = op(-1, p); passo = Int(n(p, "passo") ?? 0); passi = Int(n(p, "passi") ?? 0) }
         lavori = (o["lavori"] as? [[String: Any]] ?? []).enumerated().map { op($0.offset, $0.element) }
@@ -263,8 +263,8 @@ struct Dash: View { let d = Dati.io; @ObservedObject var k0 = Dati.io.kClaude
         Spacer(minLength: 0); tasti } } }
     /// Claude tiene d'occhio il Mac: l'icona sta accanto al nome dell'operazione, quindi sotto, tra gli strumenti, non si ripete.
     static let battito = "waveform.path.ecg"
-    var strumenti: [Icona] { let v = d.c.strumenti; return barre.contains { $0.controllo } ? v.filter { $0.i != Self.battito } : v }
-    func av(_ o: Opera) -> some View { VStack(alignment: .leading, spacing: 6) { HStack(spacing: 8) { if o.controllo { IcStato(n: Self.battito) }; Text(o.id < 0 || o.nota.isEmpty ? o.t : o.t + ": " + o.nota).font(.t(12.5)).lineLimit(1).allowsTightening(true); Spacer(minLength: 0); Text([o.id < 0 || o.dett.isEmpty ? o.f.map { "\(Int(($0 * 100).rounded()))%" } ?? "" : o.dett, o.id < 0 ? "" : o.manca].filter { !$0.isEmpty }.joined(separator: " · ")).font(.n(12.5)).lineLimit(1).layoutPriority(1) }.frame(height: 15); Barra(v: o.f, c: o.id < 0 ? bianco : celeste, h: 6) } }
+    var strumenti: [Icona] { let v = d.c.strumenti; let b = barre, mon = b.contains { $0.controllo }, giu = b.contains { $0.scarica }; return v.filter { !(mon && $0.i == Self.battito || giu && $0.i == "giu") } }
+    func av(_ o: Opera) -> some View { VStack(alignment: .leading, spacing: 6) { HStack(spacing: 8) { if o.controllo || o.scarica { IcStato(n: o.controllo ? Self.battito : "giu") }; Text(o.id < 0 || o.nota.isEmpty ? o.t : o.t + ": " + o.nota).font(.t(12.5)).lineLimit(1).allowsTightening(true); Spacer(minLength: 0); Text([o.id < 0 || o.dett.isEmpty ? o.f.map { "\(Int(($0 * 100).rounded()))%" } ?? "" : o.dett, o.id < 0 ? "" : o.manca].filter { !$0.isEmpty }.joined(separator: " · ")).font(.n(12.5)).lineLimit(1).layoutPriority(1) }.frame(height: 15); Barra(v: o.f, c: o.id < 0 ? bianco : celeste, h: 6) } }
 }
 func segno(_ f: Fatto) -> (String, Color) { f.errore ? ("xmark", rosso) : f.fermata ? ("minus", grigio) : ("checkmark", .white) }
 /// Il nome dello step si accorcia, il tempo che manca resta intero.

@@ -6,7 +6,7 @@
 
 **Widget dal vivo sulla scrivania del Mac: Claude, risorse, Internet e batteria, sempre aggiornati e quasi a consumo zero.**
 
-![Versione](https://img.shields.io/badge/versione-1.2-0D8C9E)
+![Versione](https://img.shields.io/badge/versione-1.3-0D8C9E)
 ![macOS](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white)
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI-F05138?logo=swift&logoColor=white)
 ![Dipendenze](https://img.shields.io/badge/dipendenze-nessuna-2ea44f)
@@ -112,6 +112,7 @@ Non sono widget di Apple: quelli si aggiornano quando decide macOS. Sono finestr
 
 | Versione | Data | Cosa è arrivato |
 |---|---|---|
+| **1.3** | 02/01/2027 | **Icona del download** accanto alle operazioni con cui Claude sta scaricando da Internet. Serve il **Semaforo 4.5** |
 | **1.2** | 01/01/2027 | **Icona di monitoraggio**: quando Claude tiene d'occhio batteria, prestazioni, memoria o dischi compare un battito, con scritto **che cosa sta monitorando**. Serve il **Semaforo 4.4** aggiornato al 1° gennaio. I tempi oltre l'ora si leggono `1:20` |
 | **1.1.2** | 01/01/2027 | Riquadro Batteria: col limite attivo e la batteria sopra l'80%, dice che **sta scendendo** e tra quanto arriva |
 | **1.1.1** | 31/12/2026 | Riquadro Batteria: **gialla col risparmio energetico**, **tasto per il limite di ricarica all'80%** e **salute della batteria** |
