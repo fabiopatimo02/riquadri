@@ -39,6 +39,8 @@
 
 <img src="immagini/sessioni.png" alt="La dashboard con più sessioni attive, grande e media" width="100%">
 
+<img src="immagini/operazioni.png" alt="Le icone di monitoraggio e del download accanto all'operazione" width="100%">
+
 <img src="immagini/altri.png" alt="Sessioni, Storico, Pulizia e Batteria" width="100%">
 
 **Tre misure per ogni riquadro:** Piccola, Media e Grande.
