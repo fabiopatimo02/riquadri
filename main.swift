@@ -380,6 +380,7 @@ final class Ospite: NSHostingView<AnyView> { override func acceptsFirstMouse(for
     static let io = App(); var finestre: [Tipo: Riquadro] = [:], orologio: Timer?, spento = false
     var accesi: [Tipo] { get { (pref.stringArray(forKey: "accesi") ?? ["claude", "risorse", "rete"]).compactMap(Tipo.init) } set { pref.set(newValue.map { $0.rawValue }, forKey: "accesi") } }
     func applicationDidFinishLaunching(_ n: Notification) {
+        if pref.bool(forKey: "login"), SMAppService.mainApp.status != .enabled { try? SMAppService.mainApp.register() }
         Dati.io.apriCurva(); Dati.io.segnaBatteria()
         if let s = IOPSNotificationCreateRunLoopSource({ _ in MainActor.assumeIsolated { Dati.io.segnaBatteria() } }, nil)?.takeRetainedValue() { CFRunLoopAddSource(CFRunLoopGetMain(), s, .defaultMode) }
         DistributedNotificationCenter.default().addObserver(forName: Limite.cambiato, object: nil, queue: .main) { _ in MainActor.assumeIsolated { Dati.io.leggiLimite() } }
@@ -476,7 +477,7 @@ final class Ospite: NSHostingView<AnyView> { override func acceptsFirstMouse(for
     @objc func cambia(_ i: NSMenuItem) { guard let k = i.representedObject as? String, let t = Tipo(rawValue: k) else { return }; if let w = finestre[t] { w.orderOut(nil); finestre[t] = nil; accesi.removeAll { $0 == t }; regola() } else { accendi(t) } }
     @objc func blocca() { let f = !pref.bool(forKey: "fermi"); pref.set(f, forKey: "fermi") }
     @objc func ordina() { let v = Tipo.allCases.filter { finestre[$0] != nil }; for t in v { pref.removeObject(forKey: "posto." + t.rawValue); finestre[t]?.orderOut(nil); finestre[t] = nil }; for t in v { mostra(t) }; regola() }
-    @objc func login() { if SMAppService.mainApp.status == .enabled { try? SMAppService.mainApp.unregister() } else { try? SMAppService.mainApp.register() } }
+    @objc func login() { let su = SMAppService.mainApp.status != .enabled; pref.set(su, forKey: "login"); if su { try? SMAppService.mainApp.register() } else { try? SMAppService.mainApp.unregister() } }
     @objc func esci() { NSApp.terminate(nil) }
 }
 

@@ -77,7 +77,7 @@ cd riquadri
 ## 👆 Come si usano
 
 - **Spostarli:** trascinali dove vuoi. La posizione resta.
-- **Tasto destro su un riquadro:** scegli quali vedere e la misura (Piccola, Media o Grande), blocca la posizione, rimettili in ordine, falli aprire all'accensione del Mac.
+- **Tasto destro su un riquadro:** scegli quali vedere e la misura (Piccola, Media o Grande), blocca la posizione, rimettili in ordine, falli aprire all'accensione del Mac. La scelta resta anche quando aggiorni i riquadri.
 - **Colori:** il bianco vuol dire tutto a posto. Arancione e rosso compaiono quando c'è qualcosa da guardare. Crediti, contesto, download e upload hanno i colori dei loro strumenti.
 - **Limite di ricarica:** il tasto nel riquadro Batteria accende e spegne quello di Impostazioni > Batteria. Lo gestisce macOS, quindi vale anche a Mac in stop. Se il tuo Mac non lo permette, il tasto non compare.
 
